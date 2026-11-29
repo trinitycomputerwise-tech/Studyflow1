@@ -9,7 +9,6 @@ const supabaseClient = window.supabase.createClient(
 );
 
 
-
 /* StudyFlow AI chatbot connection */
 async function askStudyFlowAI(messages) {
   const { data, error } = await supabaseClient.functions.invoke(
@@ -20,34 +19,16 @@ async function askStudyFlowAI(messages) {
   );
 
   if (error) {
-    let details = "";
-
-    try {
-      if (error.context && typeof error.context.clone === "function") {
-        details = await error.context.clone().text();
-      }
-    } catch (e) {
-      details = "Could not read the server response.";
-    }
-
-    console.error("StudyFlow AI diagnostic:", {
-      name: error.name,
-      message: error.message,
-      status: error.context?.status,
-      details
-    });
-
+    console.error("StudyFlow AI error:", error);
     throw new Error("Unable to connect to StudyFlow AI. Please try again.");
   }
 
   if (!data || !data.reply) {
-    console.error("StudyFlow AI returned an unexpected response:", data);
     throw new Error(data?.error || "StudyFlow AI did not return an answer.");
   }
 
   return data.reply;
 }
-
 
 
 function checkAssignmentNotifications() {
