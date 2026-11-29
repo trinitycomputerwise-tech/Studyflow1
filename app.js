@@ -162,6 +162,8 @@ function loadJSON(key, fallback) {
   catch { return fallback; }
 }
 
+const ACTIVITY_KEY = "studyflow.activity.v1";
+
 let assignments = [];
 let activities = loadJSON(ACTIVITY_KEY, []);
 let toastTimer;
