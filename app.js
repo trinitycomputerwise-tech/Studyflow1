@@ -9,6 +9,7 @@ const supabaseClient = window.supabase.createClient(
 );
 
 
+
 /* StudyFlow AI chatbot connection */
 async function askStudyFlowAI(messages) {
   const { data, error } = await supabaseClient.functions.invoke(
@@ -19,26 +20,33 @@ async function askStudyFlowAI(messages) {
   );
 
   if (error) {
-    console.error("StudyFlow AI error:", error);
+    let details = "";
+
+    try {
+      if (error.context && typeof error.context.clone === "function") {
+        details = await error.context.clone().text();
+      }
+    } catch (e) {
+      details = "Could not read the server response.";
+    }
+
+    console.error("StudyFlow AI diagnostic:", {
+      name: error.name,
+      message: error.message,
+      status: error.context?.status,
+      details
+    });
+
     throw new Error("Unable to connect to StudyFlow AI. Please try again.");
   }
 
   if (!data || !data.reply) {
+    console.error("StudyFlow AI returned an unexpected response:", data);
     throw new Error(data?.error || "StudyFlow AI did not return an answer.");
   }
 
   return data.reply;
 }
-
-const STORAGE_KEY = "studyflow.assignments.v1";
-const ACTIVITY_KEY = "studyflow.activity.v1";
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const todayISO = () => {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 10);
-};
 
 
 
