@@ -7,6 +7,7 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY
 );
+const $ = (selector, root = document) => root.querySelector(selector);
 
 
 /* StudyFlow AI chatbot connection */
