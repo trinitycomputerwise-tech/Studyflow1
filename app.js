@@ -8,6 +8,11 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_PUBLISHABLE_KEY
 );
 const $ = (selector, root = document) => root.querySelector(selector);
+const todayISO = () => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+};
 
 
 /* StudyFlow AI chatbot connection */
