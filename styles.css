@@ -556,14 +556,14 @@
 
 /* ===== StudyFlow AI Chatbot ===== */
 #studyflow-ai-widget {
-  position: fixed;
-  right: 24px;
-  bottom: 90px;
-  z-index: 9999;
+  position: relative;
+  width: 100%;
+  z-index: 100;
   font-family: inherit;
 }
 
 #studyflow-ai-toggle {
+  display: none;
   background: #3157d5;
   color: #fff;
   border: 0;
@@ -576,9 +576,9 @@
 }
 
 #studyflow-ai-panel {
-  position: absolute;
-  right: 0;
-  bottom: 65px;
+   position: fixed;
+  right: 24px;
+  bottom: 24px;
   width: min(360px, calc(100vw - 32px));
   height: 500px;
   max-height: calc(100vh - 110px);
