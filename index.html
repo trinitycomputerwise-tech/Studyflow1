@@ -943,6 +943,104 @@ src="https://www.facebook.com/tr?id=1107428878949676&ev=PageView&noscript=1"
     <p id="courseLessonMessage" class="muted" role="status"></p>
   </form>
 
+  
+<hr>
+
+<div id="courseExamBuilder">
+  <h3>Course Final Examination</h3>
+  <p class="muted">
+    Create a final examination that students must pass
+    before receiving their course certificates.
+  </p>
+
+  <form id="courseExamSettingsForm">
+    <label for="courseExamPassMark">Pass mark (%)</label>
+    <input
+      id="courseExamPassMark"
+      type="number"
+      min="1"
+      max="100"
+      value="70"
+      required
+    >
+
+    <label for="courseExamTimeLimit">Time limit (minutes)</label>
+    <input
+      id="courseExamTimeLimit"
+      type="number"
+      min="1"
+      max="180"
+      value="30"
+      required
+    >
+
+    <button type="submit" class="primary-button">
+      Save Examination Settings
+    </button>
+
+    <p id="courseExamSettingsMessage" class="muted" role="status"></p>
+  </form>
+
+  <hr>
+
+  <form id="courseExamQuestionForm">
+    <h4>Add Examination Question</h4>
+
+    <label for="courseExamQuestionText">Question</label>
+    <textarea
+      id="courseExamQuestionText"
+      rows="3"
+      required
+      maxlength="2000"
+      placeholder="Enter your examination question"
+    ></textarea>
+
+    <label for="courseExamOption0">Option A</label>
+    <input id="courseExamOption0" type="text" required maxlength="500">
+
+    <label for="courseExamOption1">Option B</label>
+    <input id="courseExamOption1" type="text" required maxlength="500">
+
+    <label for="courseExamOption2">Option C</label>
+    <input id="courseExamOption2" type="text" required maxlength="500">
+
+    <label for="courseExamOption3">Option D</label>
+    <input id="courseExamOption3" type="text" required maxlength="500">
+
+    <label for="courseExamCorrectAnswer">Correct answer</label>
+    <select id="courseExamCorrectAnswer" required>
+      <option value="">Choose correct answer</option>
+      <option value="0">Option A</option>
+      <option value="1">Option B</option>
+      <option value="2">Option C</option>
+      <option value="3">Option D</option>
+    </select>
+
+    <button type="submit" class="primary-button">
+      Add Examination Question
+    </button>
+
+    <p id="courseExamQuestionMessage" class="muted" role="status"></p>
+  </form>
+
+  <div id="courseExamQuestionsList">
+    <p class="muted">Examination questions will appear here.</p>
+  </div>
+
+  <button
+    type="button"
+    id="publishCourseExamButton"
+    class="primary-button"
+  >
+    Publish Final Examination
+  </button>
+
+  <p id="courseExamPublishMessage" class="muted" role="status"></p>
+</div>
+
+<hr>
+
+
   <div id="courseContentManagerList">
     <p class="muted">Select a course to manage its content.</p>
   </div>
