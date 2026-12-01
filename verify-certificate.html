@@ -1,0 +1,293 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Verify the authenticity of a StudyFlow course completion certificate.">
+  <title>Verify Certificate | StudyFlow</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 30px 16px;
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: 40px auto;
+      background: white;
+      padding: 35px;
+      border-radius: 12px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.08);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    header h1 {
+      color: #2563eb;
+      font-size: 32px;
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      text-align: center;
+    }
+
+    .description {
+      text-align: center;
+      color: #64748b;
+      line-height: 1.6;
+    }
+
+    label {
+      display: block;
+      margin: 22px 0 8px;
+      font-weight: bold;
+    }
+
+    input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 16px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 15px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 7px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #result {
+      margin-top: 25px;
+    }
+
+    .valid {
+      border: 1px solid #16a34a;
+      background: #f0fdf4;
+      padding: 20px;
+      border-radius: 8px;
+    }
+
+    .invalid {
+      border: 1px solid #dc2626;
+      background: #fef2f2;
+      padding: 20px;
+      border-radius: 8px;
+    }
+
+    .detail {
+      padding: 10px 0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .detail strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    footer {
+      text-align: center;
+      color: #64748b;
+      font-size: 13px;
+      margin-top: 30px;
+    }
+
+    footer a {
+      color: #2563eb;
+      text-decoration: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+
+    <header>
+      <h1>StudyFlow</h1>
+      <p>Certificate Verification Portal</p>
+    </header>
+
+    <h2>Verify a Certificate</h2>
+
+    <p class="description">
+      Enter the certificate number below to verify whether
+      a StudyFlow course completion certificate is genuine.
+    </p>
+
+    <form id="verificationForm">
+      <label for="certificateNumber">Certificate Number</label>
+
+      <input
+        type="text"
+        id="certificateNumber"
+        placeholder="Example: SF-EC0AC065B79A"
+        maxlength="100"
+        required
+      >
+
+      <button type="submit" id="verifyButton">
+        Verify Certificate
+      </button>
+    </form>
+
+    <div id="result" aria-live="polite"></div>
+
+    <footer>
+      <p>StudyFlow Learning Platform</p>
+      <p>
+        <a href="/">Return to StudyFlow</a>
+      </p>
+    </footer>
+
+  </main>
+
+  <script>
+    const SUPABASE_URL =
+      "https://vpkqhxzzqdlqaqvioxbd.supabase.co";
+
+    const SUPABASE_PUBLISHABLE_KEY =
+      "sb_publishable_Gmho7VHOy9KRURyWFZRrLg_lyV238vM";
+
+    const client = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY
+    );
+
+    const form = document.getElementById("verificationForm");
+    const input = document.getElementById("certificateNumber");
+    const result = document.getElementById("result");
+    const verifyButton = document.getElementById("verifyButton");
+
+    form.addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      const certificateNumber = input.value.trim();
+
+      if (!certificateNumber) {
+        result.textContent = "Please enter a certificate number.";
+        return;
+      }
+
+      verifyButton.disabled = true;
+      verifyButton.textContent = "Verifying...";
+      result.replaceChildren();
+
+      try {
+        const { data, error } = await client.rpc(
+          "verify_course_certificate",
+          {
+            p_certificate_number: certificateNumber
+          }
+        );
+
+        if (error) {
+          throw error;
+        }
+
+        const certificate = Array.isArray(data) ? data[0] : data;
+
+        result.replaceChildren();
+
+        if (!certificate || !certificate.is_valid) {
+          const box = document.createElement("div");
+          box.className = "invalid";
+
+          const heading = document.createElement("h3");
+          heading.textContent = "Certificate Not Verified";
+
+          const message = document.createElement("p");
+          message.textContent =
+            "No valid StudyFlow certificate was found with this number. Please check the number and try again.";
+
+          box.append(heading, message);
+          result.append(box);
+          return;
+        }
+
+        const box = document.createElement("div");
+        box.className = "valid";
+
+        const heading = document.createElement("h3");
+        heading.textContent = "Certificate Successfully Verified";
+
+        const status = document.createElement("p");
+        status.textContent =
+          "This certificate is recorded as valid in the StudyFlow database.";
+
+        box.append(heading, status);
+
+        const details = [
+          ["Student Name", certificate.student_name],
+          ["Course Title", certificate.course_title],
+          ["Certificate Number", certificate.certificate_number],
+          [
+            "Date Issued",
+            new Date(certificate.issued_at).toLocaleDateString("en-NG")
+          ]
+        ];
+
+        details.forEach(([label, value]) => {
+          const item = document.createElement("div");
+          item.className = "detail";
+
+          const strong = document.createElement("strong");
+          strong.textContent = label;
+
+          const text = document.createElement("span");
+          text.textContent = value || "Not available";
+
+          item.append(strong, text);
+          box.append(item);
+        });
+
+        result.append(box);
+
+      } catch (error) {
+        console.error("Certificate verification error:", error);
+        result.textContent =
+          "Verification could not be completed. Please try again later.";
+      } finally {
+        verifyButton.disabled = false;
+        verifyButton.textContent = "Verify Certificate";
+      }
+    });
+
+    const urlNumber = new URLSearchParams(window.location.search)
+      .get("number");
+
+    if (urlNumber) {
+      input.value = urlNumber;
+      form.requestSubmit();
+    }
+  </script>
+
+</body>
+</html>
