@@ -8712,8 +8712,11 @@ if (affiliateProductForm) {
 
 
 
+
 async function loadAffiliateProducts() {
   const list = document.getElementById("affiliateProductsList");
+  const searchInput = document.getElementById("affiliateProductSearch");
+
   if (!list) return;
 
   list.textContent = "Loading affiliate products...";
@@ -8736,186 +8739,207 @@ async function loadAffiliateProducts() {
 
   list.replaceChildren();
 
-  products.forEach(product => {
-    const card = document.createElement("div");
-    card.className = "panel";
-    card.style.marginBottom = "12px";
+  function renderProducts() {
+    list.replaceChildren();
 
-    const heading = document.createElement("h3");
-    heading.textContent = product.product_name;
+    const searchTerm = (searchInput?.value || "").trim().toLowerCase();
 
-    const description = document.createElement("p");
-    description.textContent =
-      product.description || "No description provided.";
-
-    const commission = document.createElement("p");
-    commission.textContent =
-      "Commission: " +
-      (product.commission_type === "percentage"
-        ? product.commission_value + "%"
-        : "₦" + product.commission_value);
-
-    const status = document.createElement("p");
-    status.textContent =
-      product.is_active ? "Status: Active" : "Status: Inactive";
-
-    const link = document.createElement("a");
-    link.href = product.destination_url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "View destination";
-
-    // Edit product button
-    const editButton = document.createElement("button");
-    editButton.type = "button";
-    editButton.className = "secondary-btn";
-    editButton.textContent = "Edit Product";
-
-    editButton.addEventListener("click", async () => {
-      const newName = prompt("Product name:", product.product_name);
-      if (newName === null) return;
-
-      const newDescription = prompt(
-        "Product description:",
-        product.description || ""
-      );
-      if (newDescription === null) return;
-
-      const newUrl = prompt(
-        "Product destination URL (HTTPS):",
-        product.destination_url
-      );
-      if (newUrl === null) return;
-
-      const newCommissionType = prompt(
-        "Commission type: enter percentage or fixed",
-        product.commission_type
-      );
-      if (newCommissionType === null) return;
-
-      const newCommissionValue = prompt(
-        "Commission value:",
-        String(product.commission_value)
-      );
-      if (newCommissionValue === null) return;
-
-      const cleanName = newName.trim();
-      const cleanDescription = newDescription.trim();
-      const cleanUrl = newUrl.trim();
-      const cleanType = newCommissionType.trim().toLowerCase();
-      const cleanValue = Number(newCommissionValue);
-
-      if (!cleanName) {
-        alert("Product name cannot be empty.");
-        return;
-      }
-
-      if (!Number.isFinite(cleanValue) || cleanValue < 0) {
-        alert("Enter a valid non-negative commission value.");
-        return;
-      }
-
-      if (!["percentage", "fixed"].includes(cleanType)) {
-        alert("Commission type must be percentage or fixed.");
-        return;
-      }
-
-      if (cleanType === "percentage" && cleanValue > 100) {
-        alert("Percentage commission cannot exceed 100%.");
-        return;
-      }
-
-      try {
-        const parsedUrl = new URL(cleanUrl);
-
-        if (parsedUrl.protocol !== "https:") {
-          alert("Please enter a secure HTTPS destination URL.");
-          return;
-        }
-      } catch {
-        alert("Please enter a valid destination URL.");
-        return;
-      }
-
-      editButton.disabled = true;
-      editButton.textContent = "Saving...";
-
-      const { error: updateError } = await supabaseClient
-        .from("affiliate_products")
-        .update({
-          product_name: cleanName,
-          description: cleanDescription || null,
-          destination_url: cleanUrl,
-          commission_type: cleanType,
-          commission_value: cleanValue
-        })
-        .eq("id", product.id);
-
-      if (updateError) {
-        console.error("Affiliate product edit error:", updateError);
-        alert("Could not update product: " + updateError.message);
-        editButton.disabled = false;
-        editButton.textContent = "Edit Product";
-        return;
-      }
-
-      await loadAffiliateProducts();
-    });
-
-    // Deactivate or reactivate product
-    const toggleButton = document.createElement("button");
-    toggleButton.type = "button";
-    toggleButton.className =
-      product.is_active ? "secondary-btn" : "primary-btn";
-
-    toggleButton.textContent =
-      product.is_active ? "Deactivate Product" : "Reactivate Product";
-
-    toggleButton.addEventListener("click", async () => {
-      const newStatus = !product.is_active;
-
-      if (!confirm(
-        "Are you sure you want to " +
-        (newStatus ? "reactivate" : "deactivate") +
-        " this product?"
-      )) {
-        return;
-      }
-
-      toggleButton.disabled = true;
-      toggleButton.textContent = "Updating...";
-
-      const { error: updateError } = await supabaseClient
-        .from("affiliate_products")
-        .update({ is_active: newStatus })
-        .eq("id", product.id);
-
-      if (updateError) {
-        console.error("Affiliate product update error:", updateError);
-        alert("Could not update product: " + updateError.message);
-        toggleButton.disabled = false;
-        toggleButton.textContent =
-          product.is_active ? "Deactivate Product" : "Reactivate Product";
-        return;
-      }
-
-      await loadAffiliateProducts();
-    });
-
-    card.append(
-      heading,
-      description,
-      commission,
-      status,
-      link,
-      editButton,
-      toggleButton
+    const filteredProducts = products.filter(product =>
+      product.product_name.toLowerCase().includes(searchTerm)
     );
 
-    list.appendChild(card);
-  });
-}
+    if (!filteredProducts.length) {
+      list.textContent = "No products match your search.";
+      return;
+    }
 
+    filteredProducts.forEach(product => {
+      const card = document.createElement("div");
+      card.className = "panel";
+      card.style.marginBottom = "12px";
+
+      const heading = document.createElement("h3");
+      heading.textContent = product.product_name;
+
+      const description = document.createElement("p");
+      description.textContent =
+        product.description || "No description provided.";
+
+      const commission = document.createElement("p");
+      commission.textContent =
+        "Commission: " +
+        (product.commission_type === "percentage"
+          ? product.commission_value + "%"
+          : "₦" + product.commission_value);
+
+      const status = document.createElement("p");
+      status.textContent =
+        product.is_active ? "Status: Active" : "Status: Inactive";
+
+      const link = document.createElement("a");
+      link.href = product.destination_url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "View destination";
+
+      // Edit product
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "secondary-btn";
+      editButton.textContent = "Edit Product";
+
+      editButton.addEventListener("click", async () => {
+        const newName = prompt("Product name:", product.product_name);
+        if (newName === null) return;
+
+        const newDescription = prompt(
+          "Product description:",
+          product.description || ""
+        );
+        if (newDescription === null) return;
+
+        const newUrl = prompt(
+          "Product destination URL (HTTPS):",
+          product.destination_url
+        );
+        if (newUrl === null) return;
+
+        const newCommissionType = prompt(
+          "Commission type: enter percentage or fixed",
+          product.commission_type
+        );
+        if (newCommissionType === null) return;
+
+        const newCommissionValue = prompt(
+          "Commission value:",
+          String(product.commission_value)
+        );
+        if (newCommissionValue === null) return;
+
+        const cleanName = newName.trim();
+        const cleanDescription = newDescription.trim();
+        const cleanUrl = newUrl.trim();
+        const cleanType = newCommissionType.trim().toLowerCase();
+        const cleanValue = Number(newCommissionValue);
+
+        if (!cleanName) {
+          alert("Product name cannot be empty.");
+          return;
+        }
+
+        if (!Number.isFinite(cleanValue) || cleanValue < 0) {
+          alert("Enter a valid non-negative commission value.");
+          return;
+        }
+
+        if (!["percentage", "fixed"].includes(cleanType)) {
+          alert("Commission type must be percentage or fixed.");
+          return;
+        }
+
+        if (cleanType === "percentage" && cleanValue > 100) {
+          alert("Percentage commission cannot exceed 100%.");
+          return;
+        }
+
+        try {
+          const parsedUrl = new URL(cleanUrl);
+
+          if (parsedUrl.protocol !== "https:") {
+            alert("Please enter a secure HTTPS destination URL.");
+            return;
+          }
+        } catch {
+          alert("Please enter a valid destination URL.");
+          return;
+        }
+
+        editButton.disabled = true;
+        editButton.textContent = "Saving...";
+
+        const { error: updateError } = await supabaseClient
+          .from("affiliate_products")
+          .update({
+            product_name: cleanName,
+            description: cleanDescription || null,
+            destination_url: cleanUrl,
+            commission_type: cleanType,
+            commission_value: cleanValue
+          })
+          .eq("id", product.id);
+
+        if (updateError) {
+          console.error("Affiliate product edit error:", updateError);
+          alert("Could not update product: " + updateError.message);
+          editButton.disabled = false;
+          editButton.textContent = "Edit Product";
+          return;
+        }
+
+        await loadAffiliateProducts();
+      });
+
+      // Deactivate or reactivate product
+      const toggleButton = document.createElement("button");
+      toggleButton.type = "button";
+      toggleButton.className =
+        product.is_active ? "secondary-btn" : "primary-btn";
+
+      toggleButton.textContent =
+        product.is_active ? "Deactivate Product" : "Reactivate Product";
+
+      toggleButton.addEventListener("click", async () => {
+        const newStatus = !product.is_active;
+
+        if (!confirm(
+          "Are you sure you want to " +
+          (newStatus ? "reactivate" : "deactivate") +
+          " this product?"
+        )) {
+          return;
+        }
+
+        toggleButton.disabled = true;
+        toggleButton.textContent = "Updating...";
+
+        const { error: updateError } = await supabaseClient
+          .from("affiliate_products")
+          .update({ is_active: newStatus })
+          .eq("id", product.id);
+
+        if (updateError) {
+          console.error("Affiliate product update error:", updateError);
+          alert("Could not update product: " + updateError.message);
+          toggleButton.disabled = false;
+          toggleButton.textContent =
+            product.is_active ? "Deactivate Product" : "Reactivate Product";
+          return;
+        }
+
+        await loadAffiliateProducts();
+      });
+
+      card.append(
+        heading,
+        description,
+        commission,
+        status,
+        link,
+        editButton,
+        toggleButton
+      );
+
+      list.appendChild(card);
+    });
+  }
+
+  if (searchInput && !searchInput.dataset.searchListenerAdded) {
+    searchInput.addEventListener("input", renderProducts);
+    searchInput.dataset.searchListenerAdded = "true";
+  }
+
+  renderProducts();
+}
 
 async function loadAffiliateProductsForUsers() {
   const container = document.getElementById("affiliateProductsForUsers");
