@@ -36,3 +36,14 @@
     <priority>0.5</priority>
   </url>
 </urlset>
+
+  <url>
+    <loc>https://studyflow27.netlify.app/forum.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://studyflow27.netlify.app/studyflow-ai.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
