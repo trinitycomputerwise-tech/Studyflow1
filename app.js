@@ -6055,6 +6055,7 @@ async function loadCourseManagerOptions() {
 }
 
 
+
 async function loadCourseManagerModules(courseId) {
   const moduleSelector = document.getElementById("lessonModuleSelect");
   const managerList = document.getElementById("courseContentManagerList");
@@ -6098,11 +6099,14 @@ async function loadCourseManagerModules(courseId) {
     return;
   }
 
-  modules.forEach(module => {
+  for (const module of modules) {
     const option = document.createElement("option");
     option.value = module.id;
     option.textContent = module.title;
     moduleSelector.appendChild(option);
+
+    const section = document.createElement("section");
+    section.className = "panel";
 
     const heading = document.createElement("h3");
     heading.textContent = module.title;
@@ -6110,10 +6114,170 @@ async function loadCourseManagerModules(courseId) {
     const description = document.createElement("p");
     description.textContent = module.description || "";
 
-    managerList.append(heading, description);
-  });
-}
+    section.append(heading, description);
 
+    const lessonsHeading = document.createElement("h4");
+    lessonsHeading.textContent = "Lessons";
+    section.appendChild(lessonsHeading);
+
+    const { data: lessons, error: lessonsError } =
+      await supabaseClient
+        .from("course_lessons")
+        .select(`
+          id,
+          module_id,
+          title,
+          description,
+          lesson_type,
+          content,
+          video_url,
+          material_url,
+          is_preview,
+          position
+        `)
+        .eq("module_id", module.id)
+        .order("position", { ascending: true });
+
+    if (lessonsError) {
+      const errorText = document.createElement("p");
+      errorText.textContent =
+        "Could not load lessons: " + lessonsError.message;
+      section.appendChild(errorText);
+      managerList.appendChild(section);
+      continue;
+    }
+
+    if (!lessons || lessons.length === 0) {
+      const emptyText = document.createElement("p");
+      emptyText.textContent = "No lessons in this module yet.";
+      section.appendChild(emptyText);
+    }
+
+    (lessons || []).forEach(lesson => {
+      const lessonCard = document.createElement("div");
+      lessonCard.className = "panel";
+
+      const lessonTitle = document.createElement("strong");
+      lessonTitle.textContent = lesson.title;
+
+      const lessonDetails = document.createElement("p");
+      lessonDetails.textContent =
+        "Type: " + lesson.lesson_type +
+        (lesson.is_preview ? " | Free preview" : "");
+
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "secondary-btn";
+      editButton.textContent = "Edit Lesson";
+
+      editButton.addEventListener("click", () => {
+        document.getElementById("lessonModuleSelect").value =
+          lesson.module_id;
+
+        document.getElementById("newLessonTitle").value =
+          lesson.title || "";
+
+        document.getElementById("newLessonDescription").value =
+          lesson.description || "";
+
+        document.getElementById("newLessonType").value =
+          lesson.lesson_type || "text";
+
+        document.getElementById("newLessonContent").value =
+          lesson.content || "";
+
+        document.getElementById("newLessonVideoUrl").value =
+          lesson.video_url || "";
+
+        document.getElementById("newLessonMaterialUrl").value =
+          lesson.material_url || "";
+
+        document.getElementById("newLessonPreview").checked =
+          Boolean(lesson.is_preview);
+
+        window.studyFlowEditingCourseLessonId = lesson.id;
+
+        const form = document.getElementById("courseLessonForm");
+        const submitButton =
+          form?.querySelector('button[type="submit"]');
+
+        if (submitButton) {
+          submitButton.textContent = "Update Lesson";
+        }
+
+        const message =
+          document.getElementById("courseLessonMessage");
+
+        if (message) {
+          message.textContent =
+            "Editing lesson: " + lesson.title;
+        }
+
+        form?.scrollIntoView({
+          behavior: "smooth",
+          block: "center"
+        });
+      });
+
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "secondary-btn";
+      deleteButton.textContent = "Delete Lesson";
+
+      deleteButton.addEventListener("click", async () => {
+        const confirmed = confirm(
+          "Are you sure you want to permanently delete this lesson? This may also affect its associated student progress records."
+        );
+
+        if (!confirmed) return;
+
+        deleteButton.disabled = true;
+        deleteButton.textContent = "Deleting...";
+
+        const { error: deleteError } = await supabaseClient
+          .from("course_lessons")
+          .delete()
+          .eq("id", lesson.id);
+
+        if (deleteError) {
+          alert("Could not delete lesson: " + deleteError.message);
+          deleteButton.disabled = false;
+          deleteButton.textContent = "Delete Lesson";
+          return;
+        }
+
+        if (window.studyFlowEditingCourseLessonId === lesson.id) {
+          window.studyFlowEditingCourseLessonId = null;
+
+          const form = document.getElementById("courseLessonForm");
+          form?.reset();
+
+          const submitButton =
+            form?.querySelector('button[type="submit"]');
+
+          if (submitButton) {
+            submitButton.textContent = "Add Lesson";
+          }
+        }
+
+        alert("Lesson deleted successfully.");
+
+        await loadCourseManagerModules(courseId);
+      });
+
+      lessonCard.append(
+        lessonTitle,
+        lessonDetails,
+        editButton,
+        deleteButton
+      );
+
+      section.appendChild(lessonCard);
+    });
+
+    managerList.appendChild(section);
+  }
+}
 
 /* ===== StudyFlow Course Examination Builder ===== */
 
@@ -6688,9 +6852,12 @@ document.getElementById("courseModuleForm")
   });
 
 
+
 document.getElementById("courseLessonForm")
   ?.addEventListener("submit", async event => {
     event.preventDefault();
+
+    const form = event.currentTarget;
 
     const moduleId = document.getElementById("lessonModuleSelect").value;
     const title = document.getElementById("newLessonTitle").value.trim();
@@ -6701,7 +6868,10 @@ document.getElementById("courseLessonForm")
     const materialUrl = document.getElementById("newLessonMaterialUrl").value.trim();
     const isPreview = document.getElementById("newLessonPreview").checked;
     const message = document.getElementById("courseLessonMessage");
-    const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+    const submitButton = form.querySelector('button[type="submit"]');
+
+    const editingLessonId =
+      window.studyFlowEditingCourseLessonId || null;
 
     if (!moduleId) {
       message.textContent = "Please select a module first.";
@@ -6724,51 +6894,81 @@ document.getElementById("courseLessonForm")
     }
 
     submitButton.disabled = true;
-    message.textContent = "Saving lesson...";
+    message.textContent = editingLessonId
+      ? "Updating lesson..."
+      : "Saving lesson...";
 
-    const { data: existingLessons, error: countError } =
-      await supabaseClient
+    const lessonData = {
+      module_id: moduleId,
+      title,
+      description,
+      lesson_type: lessonType,
+      content,
+      video_url: videoUrl || null,
+      material_url: materialUrl || null,
+      is_preview: isPreview
+    };
+
+    let saveError = null;
+
+    if (editingLessonId) {
+      const { error } = await supabaseClient
         .from("course_lessons")
-        .select("position")
-        .eq("module_id", moduleId)
-        .order("position", { ascending: false })
-        .limit(1);
+        .update(lessonData)
+        .eq("id", editingLessonId);
 
-    if (countError) {
-      message.textContent = "Could not check existing lessons: " + countError.message;
+      saveError = error;
+    } else {
+      const { data: existingLessons, error: countError } =
+        await supabaseClient
+          .from("course_lessons")
+          .select("position")
+          .eq("module_id", moduleId)
+          .order("position", { ascending: false })
+          .limit(1);
+
+      if (countError) {
+        message.textContent =
+          "Could not check existing lessons: " + countError.message;
+        submitButton.disabled = false;
+        return;
+      }
+
+      const nextPosition = existingLessons?.length
+        ? existingLessons[0].position + 1
+        : 1;
+
+      const { error } = await supabaseClient
+        .from("course_lessons")
+        .insert({
+          ...lessonData,
+          position: nextPosition
+        });
+
+      saveError = error;
+    }
+
+    if (saveError) {
+      message.textContent =
+        "Could not save lesson: " + saveError.message;
       submitButton.disabled = false;
       return;
     }
 
-    const nextPosition = existingLessons?.length
-      ? existingLessons[0].position + 1
-      : 1;
+    message.textContent = editingLessonId
+      ? "Lesson updated successfully!"
+      : "Lesson added successfully!";
 
-    const { error } = await supabaseClient
-      .from("course_lessons")
-      .insert({
-        module_id: moduleId,
-        title,
-        description,
-        lesson_type: lessonType,
-        content,
-        video_url: videoUrl || null,
-        material_url: materialUrl || null,
-        is_preview: isPreview,
-        position: nextPosition
-      });
+    window.studyFlowEditingCourseLessonId = null;
 
-    if (error) {
-      message.textContent = "Could not save lesson: " + error.message;
-      submitButton.disabled = false;
-      return;
-    }
+    form.reset();
 
-    message.textContent = "Lesson added successfully!";
-    event.currentTarget.reset();
+    submitButton.textContent = "Add Lesson";
     submitButton.disabled = false;
 
-    const courseId = document.getElementById("manageCourseSelect").value;
+    const courseId =
+      document.getElementById("manageCourseSelect").value;
+
     await loadCourseManagerModules(courseId);
   });
 
