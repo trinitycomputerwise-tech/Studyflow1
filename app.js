@@ -8425,11 +8425,35 @@ async function loadAffiliateApplicationStatus() {
 
   form.hidden = true;
 
-  if (profile.status === "approved") {
+ if (profile.status === "approved") {
+  statusElement.textContent =
+    "Congratulations! Your affiliate application has been approved. Your referral code is: " +
+    profile.referral_code;
+
+  const productsSection =
+    document.getElementById("approvedAffiliateProducts");
+
+  if (productsSection) {
+    productsSection.hidden = false;
+    await loadAffiliateProductsForUsers();
+  }
+} else {
+  const productsSection =
+    document.getElementById("approvedAffiliateProducts");
+
+  if (productsSection) {
+    productsSection.hidden = true;
+  }
+
+  if (profile.status === "rejected") {
     statusElement.textContent =
-      "Congratulations! Your affiliate application has been approved. Your referral code is: " +
-      profile.referral_code;
-  } else if (profile.status === "rejected") {
+      "Your affiliate application was not approved. Please contact StudyFlow support for more information.";
+  } else {
+    statusElement.textContent =
+      "Your affiliate application is pending administrator approval.";
+  }
+}
+  else if (profile.status === "rejected") {
     statusElement.textContent =
       "Your affiliate application was not approved. Please contact StudyFlow support for more information.";
   } else {
@@ -8672,5 +8696,54 @@ async function loadAffiliateProducts() {
 
     card.append(heading, description, commission, status, link);
     list.appendChild(card);
+  });
+}
+
+
+async function loadAffiliateProductsForUsers() {
+  const container = document.getElementById("affiliateProductsForUsers");
+  if (!container) return;
+
+  container.textContent = "Loading available products...";
+
+  const { data: products, error } = await supabaseClient
+    .from("affiliate_products")
+    .select("id, product_name, description, commission_type, commission_value")
+    .eq("is_active", true)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Affiliate products error:", error);
+    container.textContent = "Could not load available products.";
+    return;
+  }
+
+  if (!products?.length) {
+    container.textContent = "There are currently no products available.";
+    return;
+  }
+
+  container.replaceChildren();
+
+  products.forEach(product => {
+    const card = document.createElement("div");
+    card.className = "panel";
+    card.style.marginBottom = "12px";
+
+    const heading = document.createElement("h3");
+    heading.textContent = product.product_name;
+
+    const description = document.createElement("p");
+    description.textContent = product.description || "No description provided.";
+
+    const commission = document.createElement("p");
+    commission.textContent =
+      "Commission: " +
+      (product.commission_type === "percentage"
+        ? product.commission_value + "%"
+        : "₦" + product.commission_value);
+
+    card.append(heading, description, commission);
+    container.appendChild(card);
   });
 }
