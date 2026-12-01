@@ -1331,6 +1331,7 @@ if (view === "accounts") {
 }
 if (view === "accounts") loadAdminUsers();
 if (view === "affiliates") loadAffiliateApplications();
+if (view === "affiliates") loadAffiliateProducts();
 if (view === "affiliate-program") loadAffiliateApplicationStatus();
   window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -8521,6 +8522,155 @@ async function loadAffiliateApplications() {
       });
     }
 
+    list.appendChild(card);
+  });
+}
+
+
+ // StudyFlow Affiliate Product Creation
+const affiliateProductForm =
+  document.getElementById("affiliateProductForm");
+
+if (affiliateProductForm) {
+  affiliateProductForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const statusElement =
+      document.getElementById("affiliateProductStatus");
+
+    const submitButton =
+      affiliateProductForm.querySelector('button[type="submit"]');
+
+    const productName =
+      document.getElementById("affiliateProductName").value.trim();
+
+    const description =
+      document.getElementById("affiliateProductDescription").value.trim();
+
+    const destinationUrl =
+      document.getElementById("affiliateProductUrl").value.trim();
+
+    const commissionType =
+      document.getElementById("affiliateCommissionType").value;
+
+    const commissionValue = Number(
+      document.getElementById("affiliateCommissionValue").value
+    );
+
+    if (!productName || !Number.isFinite(commissionValue) || commissionValue < 0) {
+      statusElement.textContent = "Please enter valid product details and commission.";
+      return;
+    }
+
+    try {
+      const parsedUrl = new URL(destinationUrl);
+
+      if (parsedUrl.protocol !== "https:") {
+        statusElement.textContent = "Please enter a secure HTTPS destination URL.";
+        return;
+      }
+    } catch {
+      statusElement.textContent = "Please enter a valid destination URL.";
+      return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Adding product...";
+
+    try {
+      const { data: authData, error: authError } =
+        await supabaseClient.auth.getUser();
+
+      const user = authData?.user;
+
+      if (authError || !user) {
+        throw new Error("Please sign in first.");
+      }
+
+      const { error } = await supabaseClient
+        .from("affiliate_products")
+        .insert({
+          product_name: productName,
+          description: description || null,
+          destination_url: destinationUrl,
+          commission_type: commissionType,
+          commission_value: commissionValue,
+          created_by: user.id
+        });
+
+      if (error) throw error;
+
+      statusElement.textContent = "Affiliate product added successfully.";
+      affiliateProductForm.reset();
+
+      if (typeof loadAffiliateProducts === "function") {
+        await loadAffiliateProducts();
+      }
+
+    } catch (error) {
+      console.error("Affiliate product creation error:", error);
+      statusElement.textContent =
+        "Could not add product: " + error.message;
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "Add Affiliate Product";
+    }
+  });
+}
+
+
+async function loadAffiliateProducts() {
+  const list = document.getElementById("affiliateProductsList");
+  if (!list) return;
+
+  list.textContent = "Loading affiliate products...";
+
+  const { data: products, error } = await supabaseClient
+    .from("affiliate_products")
+    .select("id, product_name, description, destination_url, commission_type, commission_value, is_active, created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Affiliate products loading error:", error);
+    list.textContent = "Could not load affiliate products.";
+    return;
+  }
+
+  if (!products?.length) {
+    list.textContent = "No affiliate products have been added yet.";
+    return;
+  }
+
+  list.replaceChildren();
+
+  products.forEach(product => {
+    const card = document.createElement("div");
+    card.className = "panel";
+    card.style.marginBottom = "12px";
+
+    const heading = document.createElement("h3");
+    heading.textContent = product.product_name;
+
+    const description = document.createElement("p");
+    description.textContent = product.description || "No description provided.";
+
+    const commission = document.createElement("p");
+    commission.textContent =
+      "Commission: " +
+      (product.commission_type === "percentage"
+        ? product.commission_value + "%"
+        : "₦" + product.commission_value);
+
+    const status = document.createElement("p");
+    status.textContent = product.is_active ? "Status: Active" : "Status: Inactive";
+
+    const link = document.createElement("a");
+    link.href = product.destination_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "View destination";
+
+    card.append(heading, description, commission, status, link);
     list.appendChild(card);
   });
 }
