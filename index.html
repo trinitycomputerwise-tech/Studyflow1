@@ -1549,6 +1549,61 @@ src="https://www.facebook.com/tr?id=1107428878949676&ev=PageView&noscript=1"
 </section>
   <section class="panel">
     <h2>Affiliate Products</h2>
+    <form id="affiliateProductForm">
+  <div class="form-group">
+    <label for="affiliateProductName">Product name</label>
+    <input
+      type="text"
+      id="affiliateProductName"
+      placeholder="Enter product name"
+      required
+    >
+  </div>
+
+  <div class="form-group">
+    <label for="affiliateProductDescription">Description</label>
+    <textarea
+      id="affiliateProductDescription"
+      placeholder="Describe the product"
+    ></textarea>
+  </div>
+
+  <div class="form-group">
+    <label for="affiliateProductUrl">Destination URL</label>
+    <input
+      type="url"
+      id="affiliateProductUrl"
+      placeholder="https://example.com/product"
+      required
+    >
+  </div>
+
+  <div class="form-group">
+    <label for="affiliateCommissionType">Commission type</label>
+    <select id="affiliateCommissionType" required>
+      <option value="percentage">Percentage (%)</option>
+      <option value="fixed">Fixed amount (₦)</option>
+    </select>
+  </div>
+
+  <div class="form-group">
+    <label for="affiliateCommissionValue">Commission value</label>
+    <input
+      type="number"
+      id="affiliateCommissionValue"
+      min="0"
+      step="0.01"
+      value="0"
+      required
+    >
+  </div>
+
+  <button type="submit" class="primary-btn">
+    Add Affiliate Product
+  </button>
+</form>
+
+<div id="affiliateProductStatus" aria-live="polite"></div>
     <p class="muted">
       Add and manage products that StudyFlow users can promote
       through affiliate links.
