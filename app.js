@@ -1255,6 +1255,28 @@ if (view === "accounts") {
     return;
   }
 }
+
+  if (view === "affiliates") {
+  const { data: authData } = await supabaseClient.auth.getUser();
+  const user = authData?.user;
+
+  if (!user) {
+    alert("Please sign in first.");
+    return;
+  }
+
+  const { data: roles, error } = await supabaseClient
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
+
+  const isAdmin = !error && roles?.some(item => item.role === "admin");
+
+  if (!isAdmin) {
+    alert("Access denied. Administrator access is required.");
+    return;
+  }
+}
   if (view === "payouts") {
     const { data: authData } = await supabaseClient.auth.getUser();
     const user = authData?.user;
@@ -2478,12 +2500,14 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
   updateAuthUI(session?.user ?? null);
 
 setTimeout(async () => {
-  const payoutsButton = document.getElementById("payoutsNavButton");
-  const accountsButton = document.getElementById("accountsNavButton");
+ const payoutsButton = document.getElementById("payoutsNavButton");
+const accountsButton = document.getElementById("accountsNavButton");
+const affiliatesButton = document.getElementById("affiliatesNavButton");
 
   if (!session?.user) {
     if (payoutsButton) payoutsButton.hidden = true;
     if (accountsButton) accountsButton.hidden = true;
+    if (affiliatesButton) affiliatesButton.hidden = true;
     return;
   }
 
@@ -2501,6 +2525,10 @@ setTimeout(async () => {
   if (accountsButton) {
     accountsButton.hidden = !isAdmin;
   }
+
+  if (affiliatesButton) {
+  affiliatesButton.hidden = !isAdmin;
+}
 }, 0);
   if (event === "PASSWORD_RECOVERY") {
     document.getElementById("auth-section").hidden = true;
