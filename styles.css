@@ -893,6 +893,39 @@
 }
 
 
+/* ===== StudyFlow Forum Styling ===== */
 
+#forumView .panel {
+  margin-bottom: 24px;
+}
 
-      
+#forumView input,
+#forumView textarea,
+#forumView select {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 14px;
+}
+
+#forumTopicsList article,
+#forumRepliesList article {
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+#forumTopicsList article h3 {
+  margin-top: 0;
+}
+
+#forumDiscussionDetails {
+  overflow-wrap: anywhere;
+}
+
+#forumDiscussionPanel button {
+  margin-top: 8px;
+}
+
+#forumView button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
