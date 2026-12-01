@@ -1333,6 +1333,7 @@ if (view === "accounts") loadAdminUsers();
 if (view === "affiliates") loadAffiliateApplications();
 if (view === "affiliates") loadAffiliateProducts();
 if (view === "affiliates") loadAffiliatePerformanceReport();
+if (view === "affiliates") loadAffiliateSummary();
 if (view === "affiliate-program") loadAffiliateApplicationStatus();
   window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -8464,6 +8465,7 @@ async function loadAffiliateApplicationStatus() {
 }
 
 
+
 async function loadAffiliateApplications() {
   const list = document.getElementById("affiliateApplicationsList");
   if (!list) return;
@@ -8481,76 +8483,131 @@ async function loadAffiliateApplications() {
     return;
   }
 
+  list.replaceChildren();
+
   if (!applications?.length) {
     list.textContent = "There are no affiliate applications yet.";
     return;
   }
 
-  list.replaceChildren();
+  // Application status filter
+  const filterLabel = document.createElement("label");
+  filterLabel.textContent = "Filter applications: ";
+  filterLabel.htmlFor = "affiliateApplicationFilter";
 
-  applications.forEach(application => {
-    const card = document.createElement("div");
-    card.className = "panel";
-    card.style.marginBottom = "12px";
+  const filter = document.createElement("select");
+  filter.id = "affiliateApplicationFilter";
 
-    const name = document.createElement("h3");
-    name.textContent = application.full_name || "Unnamed applicant";
+ [
+  ["all", `All Applications (${applications.length})`],
+  ["pending", `Pending (${applications.filter(item => item.status === "pending").length})`],
+  ["approved", `Approved (${applications.filter(item => item.status === "approved").length})`],
+  ["rejected", `Rejected (${applications.filter(item => item.status === "rejected").length})`]
+].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    filter.appendChild(option);
+  });
 
-    const status = document.createElement("p");
-    status.textContent = "Status: " + application.status;
+  const results = document.createElement("div");
+  results.style.marginTop = "15px";
 
-    const date = document.createElement("p");
-    date.textContent =
-      "Applied: " + new Date(application.applied_at).toLocaleString();
+  list.append(filterLabel, filter, results);
 
-    card.append(name, status, date);
+  function renderApplications() {
+    results.replaceChildren();
 
-    if (application.status === "pending") {
-      ["approved", "rejected"].forEach(newStatus => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className =
-          newStatus === "approved" ? "primary-btn" : "secondary-btn";
-        button.textContent =
-          newStatus === "approved" ? "Approve" : "Reject";
+    const selectedStatus = filter.value;
 
-        button.addEventListener("click", async () => {
-          if (!confirm("Are you sure you want to " + newStatus + " this application?")) {
-            return;
-          }
+    const filteredApplications = applications.filter(application =>
+      selectedStatus === "all" ||
+      application.status === selectedStatus
+    );
 
-          button.disabled = true;
-
-          const { data: authData } =
-            await supabaseClient.auth.getUser();
-
-          const { error: updateError } = await supabaseClient
-            .from("affiliate_profiles")
-            .update({
-              status: newStatus,
-              reviewed_at: new Date().toISOString(),
-              reviewed_by: authData.user.id
-            })
-            .eq("id", application.id);
-
-          if (updateError) {
-            alert("Could not update application: " + updateError.message);
-            button.disabled = false;
-            return;
-          }
-
-          alert("Affiliate application " + newStatus + ".");
-          loadAffiliateApplications();
-        });
-
-        card.appendChild(button);
-      });
+    if (!filteredApplications.length) {
+      results.textContent = "No applications match this filter.";
+      return;
     }
 
-    list.appendChild(card);
-  });
-}
+    filteredApplications.forEach(application => {
+      const card = document.createElement("div");
+      card.className = "panel";
+      card.style.marginBottom = "12px";
 
+      const name = document.createElement("h3");
+      name.textContent = application.full_name || "Unnamed applicant";
+
+      const status = document.createElement("p");
+      status.textContent = "Status: " + application.status;
+
+      const date = document.createElement("p");
+      date.textContent =
+        "Applied: " + new Date(application.applied_at).toLocaleString();
+
+      card.append(name, status, date);
+
+      if (application.status === "pending") {
+        ["approved", "rejected"].forEach(newStatus => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className =
+            newStatus === "approved" ? "primary-btn" : "secondary-btn";
+          button.textContent =
+            newStatus === "approved" ? "Approve" : "Reject";
+
+          button.addEventListener("click", async () => {
+            if (!confirm(
+              "Are you sure you want to " + newStatus + " this application?"
+            )) {
+              return;
+            }
+
+            button.disabled = true;
+
+            try {
+              const { data: authData, error: authError } =
+                await supabaseClient.auth.getUser();
+
+              if (authError || !authData?.user) {
+                throw new Error("Please sign in again.");
+              }
+
+              const { error: updateError } = await supabaseClient
+                .from("affiliate_profiles")
+                .update({
+                  status: newStatus,
+                  reviewed_at: new Date().toISOString(),
+                  reviewed_by: authData.user.id
+                })
+                .eq("id", application.id);
+
+              if (updateError) throw updateError;
+
+              alert("Affiliate application " + newStatus + ".");
+
+              await loadAffiliateApplications();
+              await loadAffiliateSummary();
+
+            } catch (error) {
+              console.error("Affiliate application update error:", error);
+              alert("Could not update application: " + error.message);
+              button.disabled = false;
+            }
+          });
+
+          card.appendChild(button);
+        });
+      }
+
+      results.appendChild(card);
+    });
+  }
+
+  filter.addEventListener("change", renderApplications);
+
+  renderApplications();
+}
 
  // StudyFlow Affiliate Product Creation
 const affiliateProductForm =
@@ -8582,10 +8639,19 @@ if (affiliateProductForm) {
       document.getElementById("affiliateCommissionValue").value
     );
 
-    if (!productName || !Number.isFinite(commissionValue) || commissionValue < 0) {
-      statusElement.textContent = "Please enter valid product details and commission.";
-      return;
-    }
+   if (!productName || !Number.isFinite(commissionValue) || commissionValue < 0) {
+    statusElement.textContent = "Please enter valid product details and commission.";
+    return;
+  }
+
+  if (
+    commissionType === "percentage" &&
+    commissionValue > 100
+  ) {
+    statusElement.textContent =
+      "Percentage commission cannot exceed 100%.";
+    return;
+  }
 
     try {
       const parsedUrl = new URL(destinationUrl);
@@ -8645,6 +8711,7 @@ if (affiliateProductForm) {
 
 
 
+
 async function loadAffiliateProducts() {
   const list = document.getElementById("affiliateProductsList");
   if (!list) return;
@@ -8698,6 +8765,104 @@ async function loadAffiliateProducts() {
     link.rel = "noopener noreferrer";
     link.textContent = "View destination";
 
+    // Edit product button
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "secondary-btn";
+    editButton.textContent = "Edit Product";
+
+    editButton.addEventListener("click", async () => {
+      const newName = prompt("Product name:", product.product_name);
+      if (newName === null) return;
+
+      const newDescription = prompt(
+        "Product description:",
+        product.description || ""
+      );
+      if (newDescription === null) return;
+
+      const newUrl = prompt(
+        "Product destination URL (HTTPS):",
+        product.destination_url
+      );
+      if (newUrl === null) return;
+
+      const newCommissionType = prompt(
+        "Commission type: enter percentage or fixed",
+        product.commission_type
+      );
+      if (newCommissionType === null) return;
+
+      const newCommissionValue = prompt(
+        "Commission value:",
+        String(product.commission_value)
+      );
+      if (newCommissionValue === null) return;
+
+      const cleanName = newName.trim();
+      const cleanDescription = newDescription.trim();
+      const cleanUrl = newUrl.trim();
+      const cleanType = newCommissionType.trim().toLowerCase();
+      const cleanValue = Number(newCommissionValue);
+
+      if (!cleanName) {
+        alert("Product name cannot be empty.");
+        return;
+      }
+
+      if (!Number.isFinite(cleanValue) || cleanValue < 0) {
+        alert("Enter a valid non-negative commission value.");
+        return;
+      }
+
+      if (!["percentage", "fixed"].includes(cleanType)) {
+        alert("Commission type must be percentage or fixed.");
+        return;
+      }
+
+      if (cleanType === "percentage" && cleanValue > 100) {
+        alert("Percentage commission cannot exceed 100%.");
+        return;
+      }
+
+      try {
+        const parsedUrl = new URL(cleanUrl);
+
+        if (parsedUrl.protocol !== "https:") {
+          alert("Please enter a secure HTTPS destination URL.");
+          return;
+        }
+      } catch {
+        alert("Please enter a valid destination URL.");
+        return;
+      }
+
+      editButton.disabled = true;
+      editButton.textContent = "Saving...";
+
+      const { error: updateError } = await supabaseClient
+        .from("affiliate_products")
+        .update({
+          product_name: cleanName,
+          description: cleanDescription || null,
+          destination_url: cleanUrl,
+          commission_type: cleanType,
+          commission_value: cleanValue
+        })
+        .eq("id", product.id);
+
+      if (updateError) {
+        console.error("Affiliate product edit error:", updateError);
+        alert("Could not update product: " + updateError.message);
+        editButton.disabled = false;
+        editButton.textContent = "Edit Product";
+        return;
+      }
+
+      await loadAffiliateProducts();
+    });
+
+    // Deactivate or reactivate product
     const toggleButton = document.createElement("button");
     toggleButton.type = "button";
     toggleButton.className =
@@ -8743,6 +8908,7 @@ async function loadAffiliateProducts() {
       commission,
       status,
       link,
+      editButton,
       toggleButton
     );
 
@@ -8944,5 +9110,49 @@ async function loadAffiliatePerformanceReport() {
       " clicks";
 
     report.appendChild(item);
+  });
+}
+
+// StudyFlow Affiliate Overview
+async function loadAffiliateSummary() {
+  const summary = document.getElementById("affiliateSummary");
+  if (!summary) return;
+
+  summary.textContent = "Loading affiliate statistics...";
+
+  const { data: affiliates, error } = await supabaseClient
+    .from("affiliate_profiles")
+    .select("status");
+
+  if (error) {
+    console.error("Affiliate summary error:", error);
+    summary.textContent = "Could not load affiliate statistics.";
+    return;
+  }
+
+  const counts = {
+    total: affiliates?.length || 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0
+  };
+
+  (affiliates || []).forEach(affiliate => {
+    if (Object.prototype.hasOwnProperty.call(counts, affiliate.status)) {
+      counts[affiliate.status]++;
+    }
+  });
+
+  summary.replaceChildren();
+
+  [
+    ["Total Affiliates", counts.total],
+    ["Pending Applications", counts.pending],
+    ["Approved Affiliates", counts.approved],
+    ["Rejected Applications", counts.rejected]
+  ].forEach(([label, value]) => {
+    const item = document.createElement("p");
+    item.textContent = label + ": " + value;
+    summary.appendChild(item);
   });
 }
