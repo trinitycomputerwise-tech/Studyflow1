@@ -247,6 +247,11 @@ src="https://www.facebook.com/tr?id=1107428878949676&ev=PageView&noscript=1"
         <button class="nav-item" data-view="courses">
           <span>🎓</span> Courses
         </button>
+
+        <button class="nav-item" data-view="forum">
+          <span>💬</span> StudyFlow Forum
+        </button>
+        
         <button class="nav-item" data-view="quizzes"><span>📝</span> Quizzes</button>
        <button class="nav-item" data-view="payouts" id="payoutsNavButton" hidden>
         <span>💰</span> Tutor Payouts
@@ -1045,6 +1050,104 @@ src="https://www.facebook.com/tr?id=1107428878949676&ev=PageView&noscript=1"
     <p class="muted">Select a course to manage its content.</p>
   </div>
 </section>
+
+  
+<section class="view" id="forumView" hidden>
+  <div class="page-intro">
+    <div>
+      <p class="eyebrow">CONNECT, DISCUSS AND LEARN</p>
+      <h1>StudyFlow Forum</h1>
+      <p class="muted">
+        Ask questions, share study tips and learn together with the StudyFlow community.
+      </p>
+    </div>
+  </div>
+
+  <section class="panel" id="forumCreateTopicPanel">
+    <h2>Start a Discussion</h2>
+
+    <form id="forumTopicForm">
+      <label for="forumTopicTitle">Discussion title</label>
+      <input
+        id="forumTopicTitle"
+        type="text"
+        minlength="5"
+        maxlength="200"
+        required
+        placeholder="What would you like to discuss?"
+      >
+
+      <label for="forumTopicCategory">Category</label>
+      <select id="forumTopicCategory" required>
+        <option value="General Discussion">General Discussion</option>
+        <option value="Study Tips">Study Tips</option>
+        <option value="Questions & Answers">Questions & Answers</option>
+        <option value="Course Discussions">Course Discussions</option>
+        <option value="Career Advice">Career Advice</option>
+      </select>
+
+      <label for="forumTopicBody">Your message</label>
+      <textarea
+        id="forumTopicBody"
+        rows="5"
+        minlength="5"
+        maxlength="10000"
+        required
+        placeholder="Write your discussion here..."
+      ></textarea>
+
+      <button type="submit" class="primary-button">
+        Publish Discussion
+      </button>
+
+      <p id="forumTopicMessage" class="muted" role="status"></p>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Community Discussions</h2>
+
+    <label for="forumCategoryFilter">Filter by category</label>
+    <select id="forumCategoryFilter">
+      <option value="">All Categories</option>
+      <option value="General Discussion">General Discussion</option>
+      <option value="Study Tips">Study Tips</option>
+      <option value="Questions & Answers">Questions & Answers</option>
+      <option value="Course Discussions">Course Discussions</option>
+      <option value="Career Advice">Career Advice</option>
+    </select>
+
+    <div id="forumTopicsList">
+      <p class="muted">Forum discussions will appear here.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="forumDiscussionPanel" hidden>
+    <div id="forumDiscussionDetails"></div>
+
+    <h3>Replies</h3>
+    <div id="forumRepliesList"></div>
+
+    <form id="forumReplyForm">
+      <label for="forumReplyBody">Write a reply</label>
+      <textarea
+        id="forumReplyBody"
+        rows="4"
+        minlength="1"
+        maxlength="5000"
+        required
+        placeholder="Share your response..."
+      ></textarea>
+
+      <button type="submit" class="primary-button">
+        Post Reply
+      </button>
+
+      <p id="forumReplyMessage" class="muted" role="status"></p>
+    </form>
+  </section>
+</section>
+
 
 
   <section class="panel">
