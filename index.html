@@ -251,6 +251,15 @@ src="https://www.facebook.com/tr?id=1107428878949676&ev=PageView&noscript=1"
         <button class="nav-item" data-view="forum">
           <span>💬</span> StudyFlow Forum
         </button>
+
+        <button
+          type="button"
+          class="nav-item"
+          id="studyflowAiNavButton"
+          onclick="document.getElementById('studyflow-ai-toggle').click()"
+        >
+          <span>✨</span> StudyFlow AI
+        </button>
         
         <button class="nav-item" data-view="quizzes"><span>📝</span> Quizzes</button>
        <button class="nav-item" data-view="payouts" id="payoutsNavButton" hidden>
@@ -385,20 +394,6 @@ src="https://www.facebook.com/tr?id=1107428878949676&ev=PageView&noscript=1"
           <div class="welcome-art" aria-hidden="true"><div class="art-sun"></div><div class="art-book book-one"></div><div class="art-book book-two"></div><div class="art-book book-three"></div><div class="art-plant">♧</div></div>
         </div>
 
-        <div class="panel sf-ai-dashboard-card">
-          <h2>✨ StudyFlow AI</h2>
-          <p class="muted">
-            Need help with your studies? Ask StudyFlow AI to explain topics,
-            create study timetables, or help you prepare for exams.
-          </p>
-          <button
-            type="button"
-            class="primary-button"
-            onclick="document.getElementById('studyflow-ai-toggle').click()"
-          >
-            ✨ Ask StudyFlow AI
-          </button>
-        </div>
 
         <div class="stats-grid">
           <article class="stat-card stat-blue"><div class="stat-top"><span>Total assignments</span><span class="stat-icon">▤</span></div><div class="stat-number" id="totalStat">0</div><div class="stat-foot"><span class="dot blue-dot"></span> All your tasks in one place</div></article>
