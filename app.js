@@ -1332,6 +1332,7 @@ if (view === "accounts") {
 if (view === "accounts") loadAdminUsers();
 if (view === "affiliates") loadAffiliateApplications();
 if (view === "affiliates") loadAffiliateProducts();
+if (view === "affiliates") loadAffiliatePerformanceReport();
 if (view === "affiliate-program") loadAffiliateApplicationStatus();
   window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -8643,6 +8644,7 @@ if (affiliateProductForm) {
 }
 
 
+
 async function loadAffiliateProducts() {
   const list = document.getElementById("affiliateProductsList");
   if (!list) return;
@@ -8676,7 +8678,8 @@ async function loadAffiliateProducts() {
     heading.textContent = product.product_name;
 
     const description = document.createElement("p");
-    description.textContent = product.description || "No description provided.";
+    description.textContent =
+      product.description || "No description provided.";
 
     const commission = document.createElement("p");
     commission.textContent =
@@ -8686,7 +8689,8 @@ async function loadAffiliateProducts() {
         : "₦" + product.commission_value);
 
     const status = document.createElement("p");
-    status.textContent = product.is_active ? "Status: Active" : "Status: Inactive";
+    status.textContent =
+      product.is_active ? "Status: Active" : "Status: Inactive";
 
     const link = document.createElement("a");
     link.href = product.destination_url;
@@ -8694,11 +8698,57 @@ async function loadAffiliateProducts() {
     link.rel = "noopener noreferrer";
     link.textContent = "View destination";
 
-    card.append(heading, description, commission, status, link);
+    const toggleButton = document.createElement("button");
+    toggleButton.type = "button";
+    toggleButton.className =
+      product.is_active ? "secondary-btn" : "primary-btn";
+
+    toggleButton.textContent =
+      product.is_active ? "Deactivate Product" : "Reactivate Product";
+
+    toggleButton.addEventListener("click", async () => {
+      const newStatus = !product.is_active;
+
+      if (!confirm(
+        "Are you sure you want to " +
+        (newStatus ? "reactivate" : "deactivate") +
+        " this product?"
+      )) {
+        return;
+      }
+
+      toggleButton.disabled = true;
+      toggleButton.textContent = "Updating...";
+
+      const { error: updateError } = await supabaseClient
+        .from("affiliate_products")
+        .update({ is_active: newStatus })
+        .eq("id", product.id);
+
+      if (updateError) {
+        console.error("Affiliate product update error:", updateError);
+        alert("Could not update product: " + updateError.message);
+        toggleButton.disabled = false;
+        toggleButton.textContent =
+          product.is_active ? "Deactivate Product" : "Reactivate Product";
+        return;
+      }
+
+      await loadAffiliateProducts();
+    });
+
+    card.append(
+      heading,
+      description,
+      commission,
+      status,
+      link,
+      toggleButton
+    );
+
     list.appendChild(card);
   });
 }
-
 
 
 async function loadAffiliateProductsForUsers() {
@@ -8815,5 +8865,84 @@ clicks.textContent = clickError
   copyButton
 );
     container.appendChild(card);
+  });
+}
+
+
+async function loadAffiliatePerformanceReport() {
+  const report = document.getElementById("affiliatePerformanceReport");
+  if (!report) return;
+
+  report.textContent = "Loading affiliate performance...";
+
+  const { data: clicks, error } = await supabaseClient
+    .from("affiliate_clicks")
+    .select("affiliate_id, product_id");
+
+  if (error) {
+    console.error("Affiliate performance error:", error);
+    report.textContent = "Could not load affiliate performance.";
+    return;
+  }
+
+  if (!clicks?.length) {
+    report.textContent = "No affiliate referral clicks have been recorded yet.";
+    return;
+  }
+
+  const { data: affiliates, error: affiliateError } = await supabaseClient
+    .from("affiliate_profiles")
+    .select("id, full_name, referral_code");
+
+  if (affiliateError) {
+    report.textContent = "Could not load affiliate details.";
+    return;
+  }
+
+  const { data: products, error: productError } = await supabaseClient
+    .from("affiliate_products")
+    .select("id, product_name");
+
+  if (productError) {
+    report.textContent = "Could not load product details.";
+    return;
+  }
+
+  const affiliateMap = new Map(
+    (affiliates || []).map(item => [item.id, item])
+  );
+
+  const productMap = new Map(
+    (products || []).map(item => [item.id, item])
+  );
+
+  const totals = new Map();
+
+  clicks.forEach(click => {
+    const key = click.affiliate_id + ":" + click.product_id;
+    totals.set(key, (totals.get(key) || 0) + 1);
+  });
+
+  report.replaceChildren();
+
+  const totalHeading = document.createElement("h3");
+  totalHeading.textContent = "Total referral clicks: " + clicks.length;
+  report.appendChild(totalHeading);
+
+  totals.forEach((count, key) => {
+    const [affiliateId, productId] = key.split(":");
+    const affiliate = affiliateMap.get(affiliateId);
+    const product = productMap.get(productId);
+
+    const item = document.createElement("p");
+    item.textContent =
+      (affiliate?.full_name || "Unknown affiliate") +
+      " — " +
+      (product?.product_name || "Unknown product") +
+      ": " +
+      count +
+      " clicks";
+
+    report.appendChild(item);
   });
 }
