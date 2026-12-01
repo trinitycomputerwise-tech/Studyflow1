@@ -1167,7 +1167,7 @@ function toast(message) {
 }
 
 async function setView(view) {
-const known = ["dashboard","assignments","subjects","calendar","tutoring","materials","courses","forum","payouts","quizzes","messages","accounts","affiliates"];
+const known = ["dashboard","assignments","subjects","calendar","tutoring","materials","courses","forum","payouts","quizzes","messages","accounts","affiliates","affiliate-program"];
   if (!known.includes(view)) view = "dashboard";
 
   if (view === "quizzes") {
