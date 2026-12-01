@@ -8700,11 +8700,34 @@ async function loadAffiliateProducts() {
 }
 
 
+
 async function loadAffiliateProductsForUsers() {
   const container = document.getElementById("affiliateProductsForUsers");
   if (!container) return;
 
   container.textContent = "Loading available products...";
+
+  const { data: authData, error: authError } =
+    await supabaseClient.auth.getUser();
+
+  const user = authData?.user;
+
+  if (authError || !user) {
+    container.textContent = "Please sign in to view affiliate products.";
+    return;
+  }
+
+  const { data: profile, error: profileError } = await supabaseClient
+    .from("affiliate_profiles")
+   .select("id, referral_code")
+    .eq("user_id", user.id)
+    .eq("status", "approved")
+    .maybeSingle();
+
+  if (profileError || !profile) {
+    container.textContent = "Your approved affiliate profile could not be found.";
+    return;
+  }
 
   const { data: products, error } = await supabaseClient
     .from("affiliate_products")
@@ -8725,7 +8748,7 @@ async function loadAffiliateProductsForUsers() {
 
   container.replaceChildren();
 
-  products.forEach(product => {
+ products.forEach(async product => {
     const card = document.createElement("div");
     card.className = "panel";
     card.style.marginBottom = "12px";
@@ -8736,14 +8759,61 @@ async function loadAffiliateProductsForUsers() {
     const description = document.createElement("p");
     description.textContent = product.description || "No description provided.";
 
-    const commission = document.createElement("p");
+    const { count: clickCount, error: clickError } = await supabaseClient
+  .from("affiliate_clicks")
+  .select("id", { count: "exact", head: true })
+  .eq("affiliate_id", profile.id)
+  .eq("product_id", product.id);
+
+const clicks = document.createElement("p");
+clicks.textContent = clickError
+  ? "Referral clicks: Unavailable"
+  : "Referral clicks: " + (clickCount || 0);
+   
+   const commission = document.createElement("p");
     commission.textContent =
       "Commission: " +
       (product.commission_type === "percentage"
         ? product.commission_value + "%"
         : "₦" + product.commission_value);
 
-    card.append(heading, description, commission);
+    const referralUrl = new URL(
+      "/affiliate-redirect.html",
+      window.location.origin
+    );
+
+    referralUrl.searchParams.set("code", profile.referral_code);
+    referralUrl.searchParams.set("product", product.id);
+
+    const linkInput = document.createElement("input");
+    linkInput.type = "text";
+    linkInput.readOnly = true;
+    linkInput.value = referralUrl.href;
+    linkInput.style.width = "100%";
+
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.className = "secondary-btn";
+    copyButton.textContent = "Copy Referral Link";
+
+    copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(referralUrl.href);
+        copyButton.textContent = "Copied!";
+      } catch (error) {
+        linkInput.select();
+        copyButton.textContent = "Select and copy the link";
+      }
+    });
+
+    card.append(
+  heading,
+  description,
+  commission,
+  clicks,
+  linkInput,
+  copyButton
+);
     container.appendChild(card);
   });
 }
