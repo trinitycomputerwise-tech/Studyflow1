@@ -1330,6 +1330,7 @@ if (view === "accounts") {
   updateUnreadMessageCount();
 }
 if (view === "accounts") loadAdminUsers();
+if (view === "affiliates") loadAffiliateApplications();
 if (view === "affiliate-program") loadAffiliateApplicationStatus();
   window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -8434,4 +8435,92 @@ async function loadAffiliateApplicationStatus() {
     statusElement.textContent =
       "Your affiliate application is pending administrator approval.";
   }
+}
+
+
+async function loadAffiliateApplications() {
+  const list = document.getElementById("affiliateApplicationsList");
+  if (!list) return;
+
+  list.textContent = "Loading affiliate applications...";
+
+  const { data: applications, error } = await supabaseClient
+    .from("affiliate_profiles")
+    .select("id, user_id, full_name, status, applied_at")
+    .order("applied_at", { ascending: false });
+
+  if (error) {
+    console.error("Affiliate applications error:", error);
+    list.textContent = "Could not load affiliate applications.";
+    return;
+  }
+
+  if (!applications?.length) {
+    list.textContent = "There are no affiliate applications yet.";
+    return;
+  }
+
+  list.replaceChildren();
+
+  applications.forEach(application => {
+    const card = document.createElement("div");
+    card.className = "panel";
+    card.style.marginBottom = "12px";
+
+    const name = document.createElement("h3");
+    name.textContent = application.full_name || "Unnamed applicant";
+
+    const status = document.createElement("p");
+    status.textContent = "Status: " + application.status;
+
+    const date = document.createElement("p");
+    date.textContent =
+      "Applied: " + new Date(application.applied_at).toLocaleString();
+
+    card.append(name, status, date);
+
+    if (application.status === "pending") {
+      ["approved", "rejected"].forEach(newStatus => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className =
+          newStatus === "approved" ? "primary-btn" : "secondary-btn";
+        button.textContent =
+          newStatus === "approved" ? "Approve" : "Reject";
+
+        button.addEventListener("click", async () => {
+          if (!confirm("Are you sure you want to " + newStatus + " this application?")) {
+            return;
+          }
+
+          button.disabled = true;
+
+          const { data: authData } =
+            await supabaseClient.auth.getUser();
+
+          const { error: updateError } = await supabaseClient
+            .from("affiliate_profiles")
+            .update({
+              status: newStatus,
+              reviewed_at: new Date().toISOString(),
+              reviewed_by: authData.user.id
+            })
+            .eq("id", application.id);
+
+          if (updateError) {
+            alert("Could not update application: " + updateError.message);
+            button.disabled = false;
+            return;
+          }
+
+          alert("Affiliate application " + newStatus + ".");
+          loadAffiliateApplications();
+        });
+
+        card.appendChild(button);
+      });
+    }
+
+    list.appendChild(card);
+  });
 }
