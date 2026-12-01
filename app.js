@@ -7394,6 +7394,7 @@ if (closeCourseContentButton) {
   });
 }
 
+
 async function loadMyCourseCertificates() {
   const list = document.getElementById("myCourseCertificates");
 
@@ -7439,18 +7440,34 @@ async function loadMyCourseCertificates() {
     const card = document.createElement("article");
     card.className = "panel";
 
+    const issuedDate = certificate.issued_at
+      ? new Date(certificate.issued_at)
+      : null;
+
+    const formattedDate =
+      issuedDate && !Number.isNaN(issuedDate.getTime())
+        ? issuedDate.toLocaleDateString("en-NG")
+        : "Date not available";
+
+    const certificateTitle =
+      certificate.courses?.title || "StudyFlow Course";
+
+    const studentName =
+      authData.user.user_metadata?.full_name || "Student";
+
+    const verificationUrl =
+      "https://studyflow27.netlify.app/verify-certificate.html?number=" +
+      encodeURIComponent(certificate.certificate_number);
+
     const title = document.createElement("h3");
-    title.textContent =
-      certificate.courses?.title || "StudyFlow Course Certificate";
+    title.textContent = certificateTitle;
 
     const number = document.createElement("p");
     number.textContent =
       "Certificate number: " + certificate.certificate_number;
 
     const date = document.createElement("p");
-    date.textContent =
-      "Issued: " +
-      new Date(certificate.issued_at).toLocaleDateString("en-NG");
+    date.textContent = "Issued: " + formattedDate;
 
     const printButton = document.createElement("button");
     printButton.type = "button";
@@ -7469,43 +7486,145 @@ async function loadMyCourseCertificates() {
         <!DOCTYPE html>
         <html>
         <head>
-          <title>StudyFlow Certificate</title>
+          <meta charset="UTF-8">
+          <title>StudyFlow Certificate of Course Completion</title>
+
+          <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
+
           <style>
             body {
               font-family: Georgia, serif;
               text-align: center;
-              padding: 60px 30px;
+              padding: 40px 25px;
               color: #1e293b;
             }
+
             .certificate {
               border: 10px double #2563eb;
-              padding: 55px 30px;
+              padding: 45px 30px;
               max-width: 850px;
               margin: auto;
             }
-            h1 { font-size: 38px; color: #1d4ed8; }
-            h2 { font-size: 28px; }
-            .number { margin-top: 35px; font-size: 14px; }
+
+            h1 {
+              font-size: 38px;
+              color: #1d4ed8;
+            }
+
+            h2 {
+              font-size: 26px;
+            }
+
+            .subtitle {
+              font-size: 17px;
+              margin: 20px 0;
+            }
+
+            .number {
+              margin-top: 25px;
+              font-size: 14px;
+            }
+
+            .verification {
+              margin-top: 25px;
+              font-size: 12px;
+            }
+
+            #certificateQr {
+              display: flex;
+              justify-content: center;
+              margin: 12px auto;
+            }
+
+            .verification-url {
+              overflow-wrap: anywhere;
+              font-size: 11px;
+            }
+
+            .footer {
+              margin-top: 25px;
+              font-size: 13px;
+            }
+
             @media print {
-              body { padding: 0; }
+              body {
+                padding: 0;
+              }
+
+              .certificate {
+                break-inside: avoid;
+              }
             }
           </style>
         </head>
+
         <body>
           <div class="certificate">
+
             <h1>StudyFlow</h1>
-            <h2>Certificate of Completion</h2>
-            <p>This certifies that</p>
-           <h2>${escapeCertificateText(authData.user.user_metadata?.full_name || "Student")}</h2>
-            <p>has successfully completed the course</p>
-            <h2>${escapeCertificateText(certificate.courses?.title || "StudyFlow Course")}</h2>
-            <p>Issued on ${new Date(certificate.issued_at).toLocaleDateString("en-NG")}</p>
-            <p class="number">Certificate Number: ${escapeCertificateText(certificate.certificate_number)}</p>
-            <p>StudyFlow Learning Platform</p>
+
+            <h2>StudyFlow Certificate of Course Completion</h2>
+
+            <p class="subtitle">This certificate is proudly presented to</p>
+
+            <h2>${escapeCertificateText(studentName)}</h2>
+
+            <p>For successfully completing the StudyFlow course</p>
+
+            <h2>${escapeCertificateText(certificateTitle)}</h2>
+
+            <p>Issued on ${escapeCertificateText(formattedDate)}</p>
+
+            <p class="number">
+              Certificate Number:
+              ${escapeCertificateText(certificate.certificate_number)}
+            </p>
+
+            <div class="verification">
+              <p><strong>Verify this certificate</strong></p>
+
+              <div id="certificateQr"></div>
+
+              <p>Scan the QR code to verify this certificate online.</p>
+
+              <p class="verification-url">
+                ${escapeCertificateText(verificationUrl)}
+              </p>
+            </div>
+
+            <div class="footer">
+              <p>Issued by StudyFlow Learning Platform.</p>
+
+              <p>
+                This certificate confirms successful completion
+                of the stated StudyFlow course.
+              </p>
+            </div>
+
           </div>
+
           <script>
             window.onload = function() {
-              window.print();
+              const qrContainer =
+                document.getElementById("certificateQr");
+
+              if (typeof QRCode === "undefined") {
+                qrContainer.textContent =
+                  "QR code could not be loaded. Use the verification link above.";
+                window.print();
+                return;
+              }
+
+              new QRCode(qrContainer, {
+                text: ${JSON.stringify(verificationUrl)},
+                width: 120,
+                height: 120,
+                correctLevel: QRCode.CorrectLevel.H
+              });
+
+              setTimeout(function() {
+                window.print();
+              }, 700);
             };
           <\/script>
         </body>
