@@ -6114,11 +6114,354 @@ async function loadCourseManagerModules(courseId) {
   });
 }
 
+
+/* ===== StudyFlow Course Examination Builder ===== */
+
+let currentCourseExamId = null;
+
+async function loadCourseExamBuilder(courseId) {
+  const settingsMessage = document.getElementById("courseExamSettingsMessage");
+  const questionMessage = document.getElementById("courseExamQuestionMessage");
+  const publishMessage = document.getElementById("courseExamPublishMessage");
+  const questionsList = document.getElementById("courseExamQuestionsList");
+
+  currentCourseExamId = null;
+
+  if (!courseId) {
+    document.getElementById("courseExamSettingsForm")?.reset();
+    document.getElementById("courseExamQuestionForm")?.reset();
+
+    if (settingsMessage) settingsMessage.textContent = "";
+    if (questionMessage) questionMessage.textContent = "";
+    if (publishMessage) publishMessage.textContent = "";
+
+    if (questionsList) {
+      questionsList.textContent = "Select a course to manage its examination.";
+    }
+    return;
+  }
+
+  if (questionsList) questionsList.textContent = "Loading examination...";
+
+  const { data: exam, error } = await supabaseClient
+    .from("course_exams")
+    .select("id, pass_mark, time_limit_minutes, is_published")
+    .eq("course_id", courseId)
+    .maybeSingle();
+
+  if (error) {
+    if (questionsList) {
+      questionsList.textContent = "Could not load examination: " + error.message;
+    }
+    return;
+  }
+
+  const settingsForm = document.getElementById("courseExamSettingsForm");
+  const questionForm = document.getElementById("courseExamQuestionForm");
+  const publishButton = document.getElementById("publishCourseExamButton");
+
+  if (!exam) {
+    settingsForm?.reset();
+    questionForm?.reset();
+
+    document.getElementById("courseExamPassMark").value = 70;
+    document.getElementById("courseExamTimeLimit").value = 30;
+
+    if (questionsList) {
+      questionsList.textContent = "No examination has been created for this course yet.";
+    }
+
+    if (settingsMessage) settingsMessage.textContent = "Set the pass mark and time limit to begin.";
+    if (publishMessage) publishMessage.textContent = "";
+
+    settingsForm?.querySelectorAll("input, button").forEach(el => el.disabled = false);
+    questionForm?.querySelectorAll("input, textarea, select, button").forEach(el => el.disabled = true);
+
+    if (publishButton) publishButton.disabled = true;
+    return;
+  }
+
+  currentCourseExamId = exam.id;
+
+  document.getElementById("courseExamPassMark").value = exam.pass_mark;
+  document.getElementById("courseExamTimeLimit").value = exam.time_limit_minutes;
+
+  const { data: questions, error: questionsError } = await supabaseClient
+    .from("course_exam_questions")
+    .select("id, question_text, options, correct_option_index, position")
+    .eq("exam_id", exam.id)
+    .order("position", { ascending: true });
+
+  if (questionsError) {
+    if (questionsList) {
+      questionsList.textContent = "Could not load questions: " + questionsError.message;
+    }
+    return;
+  }
+
+  if (questionsList) {
+    questionsList.replaceChildren();
+
+    const heading = document.createElement("h4");
+    heading.textContent = `Examination Questions (${questions.length})`;
+    questionsList.appendChild(heading);
+
+    if (!questions.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = "No questions have been added yet.";
+      questionsList.appendChild(empty);
+    }
+
+    questions.forEach((question, index) => {
+      const card = document.createElement("div");
+      card.className = "panel";
+
+      const title = document.createElement("strong");
+      title.textContent = `${index + 1}. ${question.question_text}`;
+      card.appendChild(title);
+
+      question.options.forEach((option, optionIndex) => {
+        const line = document.createElement("p");
+        line.textContent =
+          `${String.fromCharCode(65 + optionIndex)}. ${option}` +
+          (optionIndex === question.correct_option_index ? " (Correct answer)" : "");
+        card.appendChild(line);
+      });
+
+      questionsList.appendChild(card);
+    });
+  }
+
+  const isPublished = exam.is_published === true;
+
+  if (settingsForm) {
+    settingsForm.querySelectorAll("input, button").forEach(el => {
+      el.disabled = isPublished;
+    });
+  }
+
+  if (questionForm) {
+    questionForm.querySelectorAll("input, textarea, select, button").forEach(el => {
+      el.disabled = isPublished;
+    });
+  }
+
+  if (publishButton) {
+    publishButton.disabled = isPublished || questions.length === 0;
+    publishButton.textContent = isPublished
+      ? "Examination Published"
+      : "Publish Final Examination";
+  }
+
+  if (settingsMessage) {
+    settingsMessage.textContent = isPublished
+      ? "This examination is published and locked for editing."
+      : "Examination settings loaded.";
+  }
+
+  if (publishMessage) {
+    publishMessage.textContent = isPublished
+      ? "Students can now take this examination after completing all lessons."
+      : "Add your questions, then publish the examination.";
+  }
+}
+
+
+/* Save examination settings */
+
+document.getElementById("courseExamSettingsForm")
+  ?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const courseId = document.getElementById("manageCourseSelect").value;
+    const message = document.getElementById("courseExamSettingsMessage");
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+
+    if (!courseId) {
+      message.textContent = "Please select a course first.";
+      return;
+    }
+
+    const passMark = Number(document.getElementById("courseExamPassMark").value);
+    const timeLimit = Number(document.getElementById("courseExamTimeLimit").value);
+
+    if (!Number.isInteger(passMark) || passMark < 1 || passMark > 100 ||
+        !Number.isInteger(timeLimit) || timeLimit < 1 || timeLimit > 180) {
+      message.textContent = "Enter a valid pass mark and time limit.";
+      return;
+    }
+
+    const { data: authData, error: authError } =
+      await supabaseClient.auth.getUser();
+
+    if (authError || !authData?.user) {
+      message.textContent = "Please sign in again.";
+      return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Saving examination settings...";
+
+    const { data, error } = await supabaseClient
+      .from("course_exams")
+      .upsert({
+        course_id: courseId,
+        pass_mark: passMark,
+        time_limit_minutes: timeLimit,
+        created_by: authData.user.id
+      }, { onConflict: "course_id" })
+      .select("id")
+      .single();
+
+    button.disabled = false;
+
+    if (error) {
+      message.textContent = "Could not save settings: " + error.message;
+      return;
+    }
+
+    currentCourseExamId = data.id;
+    message.textContent = "Examination settings saved successfully.";
+
+    await loadCourseExamBuilder(courseId);
+  });
+
+
+/* Add an examination question */
+
+document.getElementById("courseExamQuestionForm")
+  ?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const courseId = document.getElementById("manageCourseSelect").value;
+    const message = document.getElementById("courseExamQuestionMessage");
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+
+    if (!courseId || !currentCourseExamId) {
+      message.textContent = "Save examination settings first.";
+      return;
+    }
+
+    const questionText =
+      document.getElementById("courseExamQuestionText").value.trim();
+
+    const options = [0, 1, 2, 3].map(index =>
+      document.getElementById(`courseExamOption${index}`).value.trim()
+    );
+
+    const correctIndex = Number(
+      document.getElementById("courseExamCorrectAnswer").value
+    );
+
+    if (!questionText || options.some(option => !option) ||
+        !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) {
+      message.textContent = "Complete the question and all four options.";
+      return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Adding examination question...";
+
+    const { data: existing, error: countError } = await supabaseClient
+      .from("course_exam_questions")
+      .select("position")
+      .eq("exam_id", currentCourseExamId)
+      .order("position", { ascending: false })
+      .limit(1);
+
+    if (countError) {
+      message.textContent = "Could not check existing questions: " + countError.message;
+      button.disabled = false;
+      return;
+    }
+
+    const nextPosition = existing?.length
+      ? existing[0].position + 1
+      : 1;
+
+    const { error } = await supabaseClient
+      .from("course_exam_questions")
+      .insert({
+        exam_id: currentCourseExamId,
+        question_text: questionText,
+        options,
+        correct_option_index: correctIndex,
+        position: nextPosition
+      });
+
+    button.disabled = false;
+
+    if (error) {
+      message.textContent = "Could not add question: " + error.message;
+      return;
+    }
+
+    message.textContent = "Question added successfully!";
+    event.currentTarget.reset();
+
+    await loadCourseExamBuilder(courseId);
+  });
+
+
+/* Publish the final examination */
+
+document.getElementById("publishCourseExamButton")
+  ?.addEventListener("click", async () => {
+    const courseId = document.getElementById("manageCourseSelect").value;
+    const message = document.getElementById("courseExamPublishMessage");
+    const button = document.getElementById("publishCourseExamButton");
+
+    if (!courseId || !currentCourseExamId) {
+      message.textContent = "Please save examination settings first.";
+      return;
+    }
+
+    const { count, error: countError } = await supabaseClient
+      .from("course_exam_questions")
+      .select("id", { count: "exact", head: true })
+      .eq("exam_id", currentCourseExamId);
+
+    if (countError) {
+      message.textContent = "Could not check questions: " + countError.message;
+      return;
+    }
+
+    if (!count || count < 1) {
+      message.textContent = "Add at least one question before publishing.";
+      return;
+    }
+
+    if (!confirm("Publish this final examination? Students will be able to take it after completing all lessons. The examination will be locked for editing.")) {
+      return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Publishing examination...";
+
+    const { error } = await supabaseClient
+      .from("course_exams")
+      .update({ is_published: true })
+      .eq("id", currentCourseExamId);
+
+    if (error) {
+      button.disabled = false;
+      message.textContent = "Could not publish examination: " + error.message;
+      return;
+    }
+
+    message.textContent = "Final examination published successfully!";
+
+    await loadCourseExamBuilder(courseId);
+  });
+
+
 document.getElementById("manageCourseSelect")
   ?.addEventListener("change", async event => {
     const courseId = event.target.value;
 
     loadCourseManagerModules(courseId);
+    await loadCourseExamBuilder(courseId);
 
     const message = document.getElementById("courseEditMessage");
 
@@ -6511,6 +6854,328 @@ async function loadMyCourses() {
   });
 }
 
+
+/* ===== StudyFlow Student Final Examination ===== */
+
+async function renderCourseExam(courseId, modulesList) {
+  const examPanel = document.createElement("section");
+  examPanel.className = "panel";
+  examPanel.style.marginTop = "20px";
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Course Final Examination";
+
+  const message = document.createElement("p");
+  message.className = "muted";
+  message.textContent = "Loading examination details...";
+
+  examPanel.append(heading, message);
+  modulesList.append(examPanel);
+
+  const { data: exam, error: examError } = await supabaseClient
+    .from("course_exams")
+    .select("id, pass_mark, time_limit_minutes")
+    .eq("course_id", courseId)
+    .eq("is_published", true)
+    .maybeSingle();
+
+  if (examError) {
+    message.textContent = "Could not load the examination: " + examError.message;
+    return;
+  }
+
+  if (!exam) {
+    message.textContent = "The course final examination has not been published yet.";
+    return;
+  }
+
+  const { data: authData } = await supabaseClient.auth.getUser();
+
+  if (!authData?.user) {
+    message.textContent = "Please sign in to take this examination.";
+    return;
+  }
+
+  const { data: previousAttempts, error: attemptsError } = await supabaseClient
+    .from("course_exam_attempts")
+    .select("score, passed, submitted_at")
+    .eq("exam_id", exam.id)
+    .eq("student_id", authData.user.id)
+    .not("submitted_at", "is", null)
+    .order("submitted_at", { ascending: false });
+
+  if (attemptsError) {
+    message.textContent = "Could not load your examination history: " + attemptsError.message;
+    return;
+  }
+
+  const passedAttempt = (previousAttempts || []).find(attempt => attempt.passed);
+
+  if (passedAttempt) {
+    message.textContent =
+      "You have already passed this examination with a score of " +
+      passedAttempt.score + "%. Your certificate is being checked.";
+
+    const certificateButton = document.createElement("button");
+    certificateButton.type = "button";
+    certificateButton.className = "primary-button";
+    certificateButton.textContent = "Get My Course Certificate";
+
+    certificateButton.addEventListener("click", async () => {
+      certificateButton.disabled = true;
+      certificateButton.textContent = "Checking certificate...";
+
+      const { data, error } = await supabaseClient.rpc(
+        "issue_course_certificate",
+        { p_course_id: courseId }
+      );
+
+      if (error) {
+        alert("Certificate request failed: " + error.message);
+        certificateButton.disabled = false;
+        certificateButton.textContent = "Get My Course Certificate";
+        return;
+      }
+
+      const certificateNumber =
+        data?.[0]?.issued_certificate_number ||
+        data?.issued_certificate_number ||
+        data?.certificate_number;
+
+      message.textContent = certificateNumber
+        ? "Congratulations! Your certificate number is " + certificateNumber
+        : "Your certificate has been issued successfully.";
+
+      certificateButton.textContent = "Certificate Issued ✓";
+    });
+
+    examPanel.append(certificateButton);
+    return;
+  }
+
+  const latestAttempt = previousAttempts?.[0];
+
+  message.textContent =
+    "Pass mark: " + exam.pass_mark + "% | Time limit: " +
+    exam.time_limit_minutes + " minutes. " +
+    (latestAttempt
+      ? "Your previous score was " + latestAttempt.score +
+        "%. You may retake the examination."
+      : "Complete this examination to qualify for your certificate.");
+
+  const startButton = document.createElement("button");
+  startButton.type = "button";
+  startButton.className = "primary-button";
+  startButton.textContent = latestAttempt
+    ? "Retake Examination"
+    : "Start Final Examination";
+
+  examPanel.append(startButton);
+
+  startButton.addEventListener("click", async () => {
+    startButton.disabled = true;
+    startButton.textContent = "Starting examination...";
+
+    const { data: examData, error: startError } = await supabaseClient.rpc(
+      "start_course_exam",
+      { p_course_id: courseId }
+    );
+
+    if (startError) {
+      alert("Could not start examination: " + startError.message);
+      startButton.disabled = false;
+      startButton.textContent = "Start Final Examination";
+      return;
+    }
+
+    if (!examData?.questions?.length || !examData?.attempt_id) {
+      alert("No examination questions were returned. Please contact support.");
+      startButton.disabled = false;
+      startButton.textContent = "Start Final Examination";
+      return;
+    }
+
+    startButton.remove();
+    message.textContent = "Answer every question before submitting.";
+
+    const questionForm = document.createElement("form");
+    const timer = document.createElement("p");
+    timer.className = "muted";
+    timer.style.fontWeight = "bold";
+
+    const questions = examData.questions;
+    const answers = {};
+
+    questions.forEach((question, index) => {
+      const questionBox = document.createElement("fieldset");
+      questionBox.style.marginBottom = "18px";
+
+      const legend = document.createElement("legend");
+      legend.textContent = (index + 1) + ". " + question.question_text;
+      questionBox.append(legend);
+
+      question.options.forEach((option, optionIndex) => {
+        const label = document.createElement("label");
+        label.style.display = "block";
+        label.style.margin = "8px 0";
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "question_" + question.id;
+        radio.value = String(optionIndex);
+        radio.required = true;
+
+        radio.addEventListener("change", () => {
+          answers[question.id] = optionIndex;
+        });
+
+        label.append(radio, document.createTextNode(" " + option));
+        questionBox.append(label);
+      });
+
+      questionForm.append(questionBox);
+    });
+
+    const submitButton = document.createElement("button");
+    submitButton.type = "submit";
+    submitButton.className = "primary-button";
+    submitButton.textContent = "Submit Examination";
+
+    questionForm.append(timer, submitButton);
+    examPanel.append(questionForm);
+
+    let remainingSeconds = examData.time_limit_minutes * 60;
+    let submitted = false;
+    let timerInterval = null;
+
+    function updateTimer() {
+      const minutes = Math.floor(remainingSeconds / 60);
+      const seconds = remainingSeconds % 60;
+
+      timer.textContent =
+        "Time remaining: " +
+        String(minutes).padStart(2, "0") + ":" +
+        String(seconds).padStart(2, "0");
+
+      if (remainingSeconds <= 0) {
+        clearInterval(timerInterval);
+        submitExam(true);
+      }
+
+      remainingSeconds--;
+    }
+
+    async function submitExam(timeExpired = false) {
+      if (submitted) return;
+
+      submitted = true;
+      clearInterval(timerInterval);
+      submitButton.disabled = true;
+      submitButton.textContent = "Marking examination...";
+
+      const { data: result, error: submitError } = await supabaseClient.rpc(
+        "submit_course_exam",
+        {
+          p_attempt_id: examData.attempt_id,
+          p_answers: answers
+        }
+      );
+
+      if (submitError) {
+        submitted = false;
+        submitButton.disabled = false;
+        submitButton.textContent = "Submit Examination";
+        alert("Submission failed: " + submitError.message);
+        return;
+      }
+
+      questionForm.replaceChildren();
+
+      const resultMessage = document.createElement("h4");
+      resultMessage.textContent = result.passed
+        ? "Congratulations! You passed the final examination."
+        : "You did not pass this time. You may retake the examination.";
+
+      const scoreMessage = document.createElement("p");
+      scoreMessage.textContent =
+        "Your score: " + result.score + "% | Pass mark: " +
+        result.pass_mark + "% | Correct answers: " +
+        result.total_questions;
+
+      questionForm.append(resultMessage, scoreMessage);
+
+      if (result.time_expired || timeExpired) {
+        const expiryMessage = document.createElement("p");
+        expiryMessage.textContent = "Your examination time expired.";
+        questionForm.append(expiryMessage);
+      }
+
+      if (result.passed) {
+        const certificateButton = document.createElement("button");
+        certificateButton.type = "button";
+        certificateButton.className = "primary-button";
+        certificateButton.textContent = "Get My Course Certificate";
+
+        certificateButton.addEventListener("click", async () => {
+          certificateButton.disabled = true;
+          certificateButton.textContent = "Issuing certificate...";
+
+          const { data, error } = await supabaseClient.rpc(
+            "issue_course_certificate",
+            { p_course_id: courseId }
+          );
+
+          if (error) {
+            alert("Certificate issuance failed: " + error.message);
+            certificateButton.disabled = false;
+            certificateButton.textContent = "Get My Course Certificate";
+            return;
+          }
+
+          const certificateNumber =
+            data?.[0]?.issued_certificate_number ||
+            data?.issued_certificate_number ||
+            data?.certificate_number;
+
+          scoreMessage.textContent = certificateNumber
+            ? "Certificate issued successfully. Certificate number: " + certificateNumber
+            : "Your certificate has been issued successfully.";
+
+          certificateButton.textContent = "Certificate Issued ✓";
+        });
+
+        questionForm.append(certificateButton);
+      } else {
+        const retryButton = document.createElement("button");
+        retryButton.type = "button";
+        retryButton.className = "primary-button";
+        retryButton.textContent = "Retake Examination";
+
+        retryButton.addEventListener("click", () => {
+          renderCourseExam(courseId, modulesList);
+        });
+
+        questionForm.append(retryButton);
+      }
+    }
+
+    questionForm.addEventListener("submit", async event => {
+      event.preventDefault();
+
+      if (Object.keys(answers).length !== questions.length) {
+        alert("Please answer every question before submitting.");
+        return;
+      }
+
+      await submitExam(false);
+    });
+
+    updateTimer();
+    timerInterval = setInterval(updateTimer, 1000);
+  });
+}
+
+
 async function openStudyCourse(courseId) {
   const panel = document.getElementById("courseContentPanel");
   const modulesList = document.getElementById("courseModulesList");
@@ -6687,9 +7352,12 @@ completeButton.addEventListener("click", async () => {
     return;
   }
 
-  completedLessonIds.add(lesson.id);
-  completeButton.textContent = "Completed ✓";
-  alert("Lesson marked as completed!");
+ completedLessonIds.add(lesson.id);
+completeButton.textContent = "Completed ✓";
+alert("Lesson marked as completed!");
+
+// Refresh the course to display the final examination when all lessons are complete.
+await openStudyCourse(courseId);
 });
 
 lessonCard.append(completeButton);
@@ -6713,41 +7381,10 @@ const completedCount = modules.reduce(
 );
 
 if (totalLessons > 0 && completedCount === totalLessons) {
-  const certificateButton = document.createElement("button");
-  certificateButton.type = "button";
-  certificateButton.className = "primary-button";
-  certificateButton.textContent = "Get My Course Certificate";
-
-  certificateButton.addEventListener("click", async () => {
-    certificateButton.disabled = true;
-    certificateButton.textContent = "Issuing Certificate...";
-
-    const { data, error } = await supabaseClient.rpc(
-      "issue_course_certificate",
-      { p_course_id: courseId }
-    );
-
-    if (error) {
-      alert("Certificate issuance failed: " + error.message);
-      certificateButton.disabled = false;
-      certificateButton.textContent = "Get My Course Certificate";
-      return;
-    }
-
-    alert(
-      "Congratulations! Your course certificate has been issued." +
-      (data?.certificate_number
-        ? "\nCertificate number: " + data.certificate_number
-        : "")
-    );
-
-    certificateButton.textContent = "Certificate Issued ✓";
-  });
-
-  modulesList.append(certificateButton);
+  await renderCourseExam(courseId, modulesList);
 }
 }
-
+ 
 const closeCourseContentButton =
   document.getElementById("closeCourseContent");
 
