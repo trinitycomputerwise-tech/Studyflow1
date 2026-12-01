@@ -1167,7 +1167,7 @@ function toast(message) {
 }
 
 async function setView(view) {
- const known = ["dashboard","assignments","subjects","calendar","tutoring","materials","courses","payouts","quizzes","messages","accounts"];
+ const known = ["dashboard","assignments","subjects","calendar","tutoring","materials","courses","forum","payouts","quizzes","messages","accounts"];
   if (!known.includes(view)) view = "dashboard";
 
   if (view === "quizzes") {
@@ -1293,6 +1293,7 @@ if (view === "accounts") {
   if (view === "calendar") renderCalendar();
   if (view === "tutoring") loadTutoringData();
   if (view === "materials") loadStudyMaterials();
+  if (view === "forum") loadForumTopics();
   if (view === "courses") loadStudyCourses();
   if (view === "courses") loadMyCourses();
   if (view === "courses") loadMyCourseCertificates();
@@ -7850,3 +7851,417 @@ function escapeCertificateText(value) {
     "'": "&#39;"
   })[character]);
 }
+
+
+
+/* ===== StudyFlow Forum ===== */
+
+let activeForumTopicId = null;
+
+async function getForumUser() {
+  const { data: authData, error: authError } =
+    await supabaseClient.auth.getUser();
+
+  if (authError || !authData?.user) {
+    return { user: null, isAdmin: false };
+  }
+
+  const user = authData.user;
+
+  const { data: roles } = await supabaseClient
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
+
+  return {
+    user,
+    isAdmin: roles?.some(item => item.role === "admin") || false
+  };
+}
+
+async function loadForumTopics() {
+  const list = document.getElementById("forumTopicsList");
+  const filter = document.getElementById("forumCategoryFilter");
+  const discussionPanel =
+    document.getElementById("forumDiscussionPanel");
+
+  if (!list) return;
+
+  const { user } = await getForumUser();
+
+  if (!user) {
+    list.textContent = "Please sign in to access the StudyFlow Forum.";
+    return;
+  }
+
+  list.textContent = "Loading discussions...";
+
+  let query = supabaseClient
+    .from("forum_topics")
+    .select("id, author_id, title, body, category, created_at")
+    .order("created_at", { ascending: false });
+
+  if (filter?.value) {
+    query = query.eq("category", filter.value);
+  }
+
+  const { data: topics, error } = await query;
+
+  if (error) {
+    console.error("Forum loading error:", error);
+    list.textContent = "Could not load discussions: " + error.message;
+    return;
+  }
+
+  list.replaceChildren();
+
+  if (!topics?.length) {
+    list.textContent = "No discussions found. Start the first discussion!";
+    if (discussionPanel) discussionPanel.hidden = true;
+    return;
+  }
+
+  topics.forEach(topic => {
+    const card = document.createElement("article");
+    card.style.cssText =
+      "padding:16px;margin:12px 0;border:1px solid var(--border);border-radius:12px;";
+
+    const heading = document.createElement("h3");
+    heading.textContent = topic.title;
+
+    const category = document.createElement("p");
+    category.className = "muted";
+    category.textContent = topic.category;
+
+    const preview = document.createElement("p");
+    preview.textContent =
+      topic.body.length > 180
+        ? topic.body.slice(0, 180) + "..."
+        : topic.body;
+
+    const author = document.createElement("p");
+    author.className = "muted";
+    author.textContent =
+      topic.author_id === user.id ? "Posted by you" : "StudyFlow member";
+
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.className = "secondary-button";
+    openButton.textContent = "Open Discussion";
+    openButton.addEventListener("click", () => {
+      openForumDiscussion(topic.id);
+    });
+
+    card.append(heading, category, preview, author, openButton);
+
+    list.appendChild(card);
+  });
+
+  if (
+    activeForumTopicId &&
+    !topics.some(topic => topic.id === activeForumTopicId)
+  ) {
+    activeForumTopicId = null;
+    if (discussionPanel) discussionPanel.hidden = true;
+  }
+}
+
+async function openForumDiscussion(topicId) {
+  const panel = document.getElementById("forumDiscussionPanel");
+  const details = document.getElementById("forumDiscussionDetails");
+  const repliesList = document.getElementById("forumRepliesList");
+
+  if (!panel || !details || !repliesList) return;
+
+  activeForumTopicId = topicId;
+  panel.hidden = false;
+  details.textContent = "Loading discussion...";
+  repliesList.replaceChildren();
+
+  const { user, isAdmin } = await getForumUser();
+
+  if (!user) {
+    details.textContent = "Please sign in to view this discussion.";
+    return;
+  }
+
+  const { data: topic, error } = await supabaseClient
+    .from("forum_topics")
+    .select("id, author_id, title, body, category, created_at")
+    .eq("id", topicId)
+    .single();
+
+  if (error || !topic) {
+    details.textContent = "Could not load this discussion.";
+    return;
+  }
+
+  details.replaceChildren();
+
+  const heading = document.createElement("h2");
+  heading.textContent = topic.title;
+
+  const category = document.createElement("p");
+  category.className = "muted";
+  category.textContent = topic.category;
+
+  const body = document.createElement("p");
+  body.style.whiteSpace = "pre-wrap";
+  body.textContent = topic.body;
+
+  details.append(heading, category, body);
+
+  if (topic.author_id === user.id || isAdmin) {
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "secondary-button";
+    editButton.textContent = "Edit Discussion";
+
+    editButton.addEventListener("click", async () => {
+      const newTitle = prompt("Edit discussion title:", topic.title);
+      if (newTitle === null) return;
+
+      const newBody = prompt("Edit discussion message:", topic.body);
+      if (newBody === null) return;
+
+      if (newTitle.trim().length < 5 || newBody.trim().length < 5) {
+        alert("The title and message must each contain at least 5 characters.");
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from("forum_topics")
+        .update({
+          title: newTitle.trim(),
+          body: newBody.trim(),
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", topic.id);
+
+      if (error) {
+        alert("Could not update discussion: " + error.message);
+        return;
+      }
+
+      await loadForumTopics();
+      await openForumDiscussion(topic.id);
+    });
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "secondary-button";
+    deleteButton.textContent = "Delete Discussion";
+    deleteButton.style.marginLeft = "8px";
+
+    deleteButton.addEventListener("click", async () => {
+      if (!confirm("Are you sure you want to delete this discussion and its replies?")) {
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from("forum_topics")
+        .delete()
+        .eq("id", topic.id);
+
+      if (error) {
+        alert("Could not delete discussion: " + error.message);
+        return;
+      }
+
+      activeForumTopicId = null;
+      panel.hidden = true;
+      await loadForumTopics();
+    });
+
+    details.append(editButton, deleteButton);
+  }
+
+  const { data: replies, error: replyError } = await supabaseClient
+    .from("forum_replies")
+    .select("id, author_id, body, created_at")
+    .eq("topic_id", topicId)
+    .order("created_at", { ascending: true });
+
+  if (replyError) {
+    repliesList.textContent = "Could not load replies: " + replyError.message;
+    return;
+  }
+
+  if (!replies?.length) {
+    repliesList.textContent = "No replies yet. Be the first to respond.";
+    return;
+  }
+
+  replies.forEach(reply => {
+    const card = document.createElement("article");
+    card.style.cssText =
+      "padding:12px;margin:10px 0;border:1px solid var(--border);border-radius:10px;";
+
+    const replyBody = document.createElement("p");
+    replyBody.style.whiteSpace = "pre-wrap";
+    replyBody.textContent = reply.body;
+
+    const author = document.createElement("p");
+    author.className = "muted";
+    author.textContent =
+      reply.author_id === user.id ? "Your reply" : "StudyFlow member";
+
+    card.append(replyBody, author);
+
+    if (reply.author_id === user.id || isAdmin) {
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "secondary-button";
+      editButton.textContent = "Edit Reply";
+
+      editButton.addEventListener("click", async () => {
+        const newBody = prompt("Edit your reply:", reply.body);
+        if (newBody === null) return;
+
+        if (!newBody.trim()) {
+          alert("Reply cannot be empty.");
+          return;
+        }
+
+        const { error } = await supabaseClient
+          .from("forum_replies")
+          .update({
+            body: newBody.trim(),
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", reply.id);
+
+        if (error) {
+          alert("Could not update reply: " + error.message);
+          return;
+        }
+
+        await openForumDiscussion(topicId);
+      });
+
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "secondary-button";
+      deleteButton.textContent = "Delete Reply";
+      deleteButton.style.marginLeft = "8px";
+
+      deleteButton.addEventListener("click", async () => {
+        if (!confirm("Delete this reply?")) return;
+
+        const { error } = await supabaseClient
+          .from("forum_replies")
+          .delete()
+          .eq("id", reply.id);
+
+        if (error) {
+          alert("Could not delete reply: " + error.message);
+          return;
+        }
+
+        await openForumDiscussion(topicId);
+      });
+
+      card.append(editButton, deleteButton);
+    }
+
+    repliesList.appendChild(card);
+  });
+}
+
+/* Publish a new discussion */
+document.getElementById("forumTopicForm")
+  ?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    const message = document.getElementById("forumTopicMessage");
+    const button = form.querySelector('button[type="submit"]');
+
+    const { user } = await getForumUser();
+
+    if (!user) {
+      message.textContent = "Please sign in before publishing.";
+      return;
+    }
+
+    const title = document.getElementById("forumTopicTitle").value.trim();
+    const category = document.getElementById("forumTopicCategory").value;
+    const body = document.getElementById("forumTopicBody").value.trim();
+
+    button.disabled = true;
+    message.textContent = "Publishing discussion...";
+
+    const { error } = await supabaseClient
+      .from("forum_topics")
+      .insert({
+        author_id: user.id,
+        title,
+        category,
+        body
+      });
+
+    button.disabled = false;
+
+    if (error) {
+      message.textContent = "Could not publish discussion: " + error.message;
+      return;
+    }
+
+    form.reset();
+    message.textContent = "Discussion published successfully!";
+    await loadForumTopics();
+  });
+
+/* Post a reply */
+document.getElementById("forumReplyForm")
+  ?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    const message = document.getElementById("forumReplyMessage");
+    const button = form.querySelector('button[type="submit"]');
+
+    if (!activeForumTopicId) {
+      message.textContent = "Please open a discussion first.";
+      return;
+    }
+
+    const { user } = await getForumUser();
+
+    if (!user) {
+      message.textContent = "Please sign in before replying.";
+      return;
+    }
+
+    const body = document.getElementById("forumReplyBody").value.trim();
+
+    button.disabled = true;
+    message.textContent = "Posting reply...";
+
+    const { error } = await supabaseClient
+      .from("forum_replies")
+      .insert({
+        topic_id: activeForumTopicId,
+        author_id: user.id,
+        body
+      });
+
+    button.disabled = false;
+
+    if (error) {
+      message.textContent = "Could not post reply: " + error.message;
+      return;
+    }
+
+    form.reset();
+    message.textContent = "Reply posted successfully!";
+    await openForumDiscussion(activeForumTopicId);
+  });
+
+/* Filter discussions */
+document.getElementById("forumCategoryFilter")
+  ?.addEventListener("change", () => {
+    activeForumTopicId = null;
+    document.getElementById("forumDiscussionPanel").hidden = true;
+    loadForumTopics();
+  });
