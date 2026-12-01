@@ -1330,6 +1330,7 @@ if (view === "accounts") {
   updateUnreadMessageCount();
 }
 if (view === "accounts") loadAdminUsers();
+if (view === "affiliate-program") loadAffiliateApplicationStatus();
   window.scrollTo({top:0, behavior:"smooth"});
 }
 
@@ -8299,3 +8300,138 @@ document.getElementById("forumCategoryFilter")
     document.getElementById("forumDiscussionPanel").hidden = true;
     loadForumTopics();
   });
+
+
+// StudyFlow Affiliate Application
+const affiliateApplicationForm =
+  document.getElementById("affiliateApplicationForm");
+
+if (affiliateApplicationForm) {
+  affiliateApplicationForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const submitButton =
+      affiliateApplicationForm.querySelector('button[type="submit"]');
+
+    const statusElement =
+      document.getElementById("affiliateApplicationStatus");
+
+    const fullName =
+      document.getElementById("affiliateFullName").value.trim();
+
+    if (!fullName) {
+      statusElement.textContent = "Please enter your full name.";
+      return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Submitting...";
+
+    try {
+      const { data: authData, error: authError } =
+        await supabaseClient.auth.getUser();
+
+      const user = authData?.user;
+
+      if (authError || !user) {
+        statusElement.textContent = "Please sign in before applying.";
+        return;
+      }
+
+      const { data: existing, error: lookupError } =
+        await supabaseClient
+          .from("affiliate_profiles")
+          .select("status")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+      if (lookupError) throw lookupError;
+
+      if (existing) {
+        statusElement.textContent =
+          `Your affiliate application status is: ${existing.status}.`;
+        return;
+      }
+
+      const { error: insertError } = await supabaseClient
+        .from("affiliate_profiles")
+        .insert({
+          user_id: user.id,
+          full_name: fullName,
+          status: "pending"
+        });
+
+      if (insertError) throw insertError;
+
+      statusElement.textContent =
+        "Your application was submitted successfully. Please wait for administrator approval.";
+
+      affiliateApplicationForm.reset();
+
+    } catch (error) {
+      console.error("Affiliate application error:", error);
+      statusElement.textContent =
+        "Could not submit your application: " + error.message;
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "Submit Application";
+    }
+  });
+}
+
+
+// Load StudyFlow Affiliate Application Status
+async function loadAffiliateApplicationStatus() {
+  const form = document.getElementById("affiliateApplicationForm");
+  const statusElement = document.getElementById("affiliateApplicationStatus");
+
+  if (!form || !statusElement) return;
+
+  statusElement.textContent = "Checking your application status...";
+
+  const { data: authData, error: authError } =
+    await supabaseClient.auth.getUser();
+
+  const user = authData?.user;
+
+  if (authError || !user) {
+    form.hidden = false;
+    statusElement.textContent =
+      "Please sign in to apply for the StudyFlow Affiliate Programme.";
+    return;
+  }
+
+  const { data: profile, error } = await supabaseClient
+    .from("affiliate_profiles")
+    .select("status, referral_code")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    statusElement.textContent =
+      "Could not load your application status. Please try again.";
+    console.error("Affiliate status error:", error);
+    return;
+  }
+
+  if (!profile) {
+    form.hidden = false;
+    statusElement.textContent =
+      "You have not submitted an affiliate application yet.";
+    return;
+  }
+
+  form.hidden = true;
+
+  if (profile.status === "approved") {
+    statusElement.textContent =
+      "Congratulations! Your affiliate application has been approved. Your referral code is: " +
+      profile.referral_code;
+  } else if (profile.status === "rejected") {
+    statusElement.textContent =
+      "Your affiliate application was not approved. Please contact StudyFlow support for more information.";
+  } else {
+    statusElement.textContent =
+      "Your affiliate application is pending administrator approval.";
+  }
+}
