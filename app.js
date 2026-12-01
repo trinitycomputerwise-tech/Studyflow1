@@ -7796,6 +7796,12 @@ async function loadMyCourseCertificates() {
             <div class="footer">
               <p>Issued by StudyFlow Learning Platform.</p>
 
+              <div class="founder-signature">
+                <p>____________________________</p>
+                <h3>Oboti Michael Chinedu</h3>
+                <p><strong>Founder &amp; CEO, StudyFlow</strong></p>
+              </div>
+
               <p>
                 This certificate confirms successful completion
                 of the stated StudyFlow course.
