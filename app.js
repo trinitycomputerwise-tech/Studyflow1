@@ -8469,9 +8469,13 @@ async function loadAffiliateApplicationStatus() {
 let currentAffiliateApplicationsPage = 1;
 const affiliateApplicationsPerPage = 10;
 
+
 async function loadAffiliateApplications() {
   const list = document.getElementById("affiliateApplicationsList");
   const searchInput = document.getElementById("affiliateApplicationSearch");
+  const previousButton = document.getElementById("affiliateApplicationsPrevious");
+  const nextButton = document.getElementById("affiliateApplicationsNext");
+  const pageInfo = document.getElementById("affiliateApplicationsPageInfo");
 
   if (!list) return;
 
@@ -8492,10 +8496,14 @@ async function loadAffiliateApplications() {
 
   if (!applications?.length) {
     list.textContent = "There are no affiliate applications yet.";
+
+    if (pageInfo) pageInfo.textContent = "Page 1 of 1";
+    if (previousButton) previousButton.disabled = true;
+    if (nextButton) nextButton.disabled = true;
+
     return;
   }
 
-  // Application status filter
   const filterLabel = document.createElement("label");
   filterLabel.textContent = "Filter applications: ";
   filterLabel.htmlFor = "affiliateApplicationFilter";
@@ -8534,17 +8542,49 @@ async function loadAffiliateApplications() {
       const applicantName =
         (application.full_name || "Unnamed applicant").toLowerCase();
 
-      const matchesSearch = applicantName.includes(searchTerm);
-
-      return matchesStatus && matchesSearch;
+      return matchesStatus && applicantName.includes(searchTerm);
     });
+
+    const totalPages = Math.max(
+      1,
+      Math.ceil(filteredApplications.length / affiliateApplicationsPerPage)
+    );
+
+    if (currentAffiliateApplicationsPage > totalPages) {
+      currentAffiliateApplicationsPage = totalPages;
+    }
+
+    if (currentAffiliateApplicationsPage < 1) {
+      currentAffiliateApplicationsPage = 1;
+    }
+
+    if (pageInfo) {
+      pageInfo.textContent =
+        `Page ${currentAffiliateApplicationsPage} of ${totalPages}`;
+    }
+
+    if (previousButton) {
+      previousButton.disabled = currentAffiliateApplicationsPage <= 1;
+    }
+
+    if (nextButton) {
+      nextButton.disabled = currentAffiliateApplicationsPage >= totalPages;
+    }
 
     if (!filteredApplications.length) {
       results.textContent = "No applications match your search or filter.";
       return;
     }
 
-    filteredApplications.forEach(application => {
+    const startIndex =
+      (currentAffiliateApplicationsPage - 1) * affiliateApplicationsPerPage;
+
+    const paginatedApplications = filteredApplications.slice(
+      startIndex,
+      startIndex + affiliateApplicationsPerPage
+    );
+
+    paginatedApplications.forEach(application => {
       const card = document.createElement("div");
       card.className = "panel";
       card.style.marginBottom = "12px";
@@ -8618,16 +8658,38 @@ async function loadAffiliateApplications() {
     });
   }
 
-  filter.addEventListener("change", renderApplications);
+  filter.addEventListener("change", () => {
+    currentAffiliateApplicationsPage = 1;
+    renderApplications();
+  });
 
   if (searchInput && !searchInput.dataset.searchListenerAdded) {
-    searchInput.addEventListener("input", renderApplications);
+    searchInput.addEventListener("input", () => {
+      currentAffiliateApplicationsPage = 1;
+      renderApplications();
+    });
+
     searchInput.dataset.searchListenerAdded = "true";
+  }
+
+  if (previousButton) {
+    previousButton.onclick = () => {
+      if (currentAffiliateApplicationsPage > 1) {
+        currentAffiliateApplicationsPage--;
+        renderApplications();
+      }
+    };
+  }
+
+  if (nextButton) {
+    nextButton.onclick = () => {
+      currentAffiliateApplicationsPage++;
+      renderApplications();
+    };
   }
 
   renderApplications();
 }
-
  // StudyFlow Affiliate Product Creation
 const affiliateProductForm =
   document.getElementById("affiliateProductForm");
@@ -8731,6 +8793,8 @@ if (affiliateProductForm) {
 
 
 
+let currentAffiliateProductsPage = 1;
+const affiliateProductsPerPage = 10;
 
 async function loadAffiliateProducts() {
   const list = document.getElementById("affiliateProductsList");
