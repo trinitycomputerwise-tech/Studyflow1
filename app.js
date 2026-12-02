@@ -8796,9 +8796,13 @@ if (affiliateProductForm) {
 let currentAffiliateProductsPage = 1;
 const affiliateProductsPerPage = 10;
 
+
 async function loadAffiliateProducts() {
   const list = document.getElementById("affiliateProductsList");
   const searchInput = document.getElementById("affiliateProductSearch");
+  const previousButton = document.getElementById("affiliateProductsPrevious");
+  const nextButton = document.getElementById("affiliateProductsNext");
+  const pageInfo = document.getElementById("affiliateProductsPageInfo");
 
   if (!list) return;
 
@@ -8817,10 +8821,13 @@ async function loadAffiliateProducts() {
 
   if (!products?.length) {
     list.textContent = "No affiliate products have been added yet.";
+
+    if (pageInfo) pageInfo.textContent = "Page 1 of 1";
+    if (previousButton) previousButton.disabled = true;
+    if (nextButton) nextButton.disabled = true;
+
     return;
   }
-
-  list.replaceChildren();
 
   function renderProducts() {
     list.replaceChildren();
@@ -8828,15 +8835,49 @@ async function loadAffiliateProducts() {
     const searchTerm = (searchInput?.value || "").trim().toLowerCase();
 
     const filteredProducts = products.filter(product =>
-      product.product_name.toLowerCase().includes(searchTerm)
+      (product.product_name || "").toLowerCase().includes(searchTerm)
     );
+
+    const totalPages = Math.max(
+      1,
+      Math.ceil(filteredProducts.length / affiliateProductsPerPage)
+    );
+
+    if (currentAffiliateProductsPage > totalPages) {
+      currentAffiliateProductsPage = totalPages;
+    }
+
+    if (currentAffiliateProductsPage < 1) {
+      currentAffiliateProductsPage = 1;
+    }
+
+    if (pageInfo) {
+      pageInfo.textContent =
+        `Page ${currentAffiliateProductsPage} of ${totalPages}`;
+    }
+
+    if (previousButton) {
+      previousButton.disabled = currentAffiliateProductsPage <= 1;
+    }
+
+    if (nextButton) {
+      nextButton.disabled = currentAffiliateProductsPage >= totalPages;
+    }
 
     if (!filteredProducts.length) {
       list.textContent = "No products match your search.";
       return;
     }
 
-    filteredProducts.forEach(product => {
+    const startIndex =
+      (currentAffiliateProductsPage - 1) * affiliateProductsPerPage;
+
+    const paginatedProducts = filteredProducts.slice(
+      startIndex,
+      startIndex + affiliateProductsPerPage
+    );
+
+    paginatedProducts.forEach(product => {
       const card = document.createElement("div");
       card.className = "panel";
       card.style.marginBottom = "12px";
@@ -9017,8 +9058,28 @@ async function loadAffiliateProducts() {
   }
 
   if (searchInput && !searchInput.dataset.searchListenerAdded) {
-    searchInput.addEventListener("input", renderProducts);
+    searchInput.addEventListener("input", () => {
+      currentAffiliateProductsPage = 1;
+      renderProducts();
+    });
+
     searchInput.dataset.searchListenerAdded = "true";
+  }
+
+  if (previousButton) {
+    previousButton.onclick = () => {
+      if (currentAffiliateProductsPage > 1) {
+        currentAffiliateProductsPage--;
+        renderProducts();
+      }
+    };
+  }
+
+  if (nextButton) {
+    nextButton.onclick = () => {
+      currentAffiliateProductsPage++;
+      renderProducts();
+    };
   }
 
   renderProducts();
@@ -9141,7 +9202,8 @@ clicks.textContent = clickError
   });
 }
 
-
+let currentAffiliatePerformancePage = 1;
+const affiliatePerformancePerPage = 10;
 async function loadAffiliatePerformanceReport() {
   const report = document.getElementById("affiliatePerformanceReport");
   if (!report) return;
