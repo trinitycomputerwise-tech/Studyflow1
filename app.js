@@ -8367,11 +8367,9 @@ if (affiliateApplicationForm) {
 
       if (insertError) throw insertError;
 
-      statusElement.textContent =
-        "Your application was submitted successfully. Please wait for administrator approval.";
+     affiliateApplicationForm.reset();
 
-      affiliateApplicationForm.reset();
-
+    await loadAffiliateApplicationStatus();
     } catch (error) {
       console.error("Affiliate application error:", error);
       statusElement.textContent =
@@ -8388,8 +8386,14 @@ if (affiliateApplicationForm) {
 async function loadAffiliateApplicationStatus() {
   const form = document.getElementById("affiliateApplicationForm");
   const statusElement = document.getElementById("affiliateApplicationStatus");
+  const productsSection =
+    document.getElementById("approvedAffiliateProducts");
 
   if (!form || !statusElement) return;
+
+  if (productsSection) {
+    productsSection.hidden = true;
+  }
 
   statusElement.textContent = "Checking your application status...";
 
@@ -8427,44 +8431,25 @@ async function loadAffiliateApplicationStatus() {
 
   form.hidden = true;
 
- if (profile.status === "approved") {
-  statusElement.textContent =
-    "Congratulations! Your affiliate application has been approved. Your referral code is: " +
-    profile.referral_code;
+  if (profile.status === "approved") {
+    statusElement.textContent =
+      "Congratulations! Your affiliate application has been approved. Your referral code is: " +
+      profile.referral_code;
 
-  const productsSection =
-    document.getElementById("approvedAffiliateProducts");
+    if (productsSection) {
+      productsSection.hidden = false;
+      await loadAffiliateProductsForUsers();
+    }
 
-  if (productsSection) {
-    productsSection.hidden = false;
-    await loadAffiliateProductsForUsers();
-  }
-} else {
-  const productsSection =
-    document.getElementById("approvedAffiliateProducts");
-
-  if (productsSection) {
-    productsSection.hidden = true;
-  }
-
-  if (profile.status === "rejected") {
+  } else if (profile.status === "rejected") {
     statusElement.textContent =
       "Your affiliate application was not approved. Please contact StudyFlow support for more information.";
+
   } else {
     statusElement.textContent =
       "Your affiliate application is pending administrator approval.";
   }
 }
-  else if (profile.status === "rejected") {
-    statusElement.textContent =
-      "Your affiliate application was not approved. Please contact StudyFlow support for more information.";
-  } else {
-    statusElement.textContent =
-      "Your affiliate application is pending administrator approval.";
-  }
-}
-
-
 
 let currentAffiliateApplicationsPage = 1;
 const affiliateApplicationsPerPage = 10;
