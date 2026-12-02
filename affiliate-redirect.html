@@ -84,12 +84,14 @@ if (error) throw error;
 
       const destinationUrl = new URL(destination);
 
-      if (
-        destinationUrl.protocol !== "https:" ||
-        !destinationUrl.hostname
-      ) {
-        throw new Error("The destination link is not secure.");
-      }
+     if (
+      destinationUrl.protocol !== "https:" ||
+      !destinationUrl.hostname ||
+      destinationUrl.username ||
+      destinationUrl.password
+    ) {
+      throw new Error("The destination link is not secure.");
+    }
 
         message.textContent =
           "Referral recorded successfully. Redirecting you now...";
