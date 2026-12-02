@@ -8466,8 +8466,13 @@ async function loadAffiliateApplicationStatus() {
 
 
 
+let currentAffiliateApplicationsPage = 1;
+const affiliateApplicationsPerPage = 10;
+
 async function loadAffiliateApplications() {
   const list = document.getElementById("affiliateApplicationsList");
+  const searchInput = document.getElementById("affiliateApplicationSearch");
+
   if (!list) return;
 
   list.textContent = "Loading affiliate applications...";
@@ -8498,12 +8503,12 @@ async function loadAffiliateApplications() {
   const filter = document.createElement("select");
   filter.id = "affiliateApplicationFilter";
 
- [
-  ["all", `All Applications (${applications.length})`],
-  ["pending", `Pending (${applications.filter(item => item.status === "pending").length})`],
-  ["approved", `Approved (${applications.filter(item => item.status === "approved").length})`],
-  ["rejected", `Rejected (${applications.filter(item => item.status === "rejected").length})`]
-].forEach(([value, label]) => {
+  [
+    ["all", `All Applications (${applications.length})`],
+    ["pending", `Pending (${applications.filter(item => item.status === "pending").length})`],
+    ["approved", `Approved (${applications.filter(item => item.status === "approved").length})`],
+    ["rejected", `Rejected (${applications.filter(item => item.status === "rejected").length})`]
+  ].forEach(([value, label]) => {
     const option = document.createElement("option");
     option.value = value;
     option.textContent = label;
@@ -8519,14 +8524,23 @@ async function loadAffiliateApplications() {
     results.replaceChildren();
 
     const selectedStatus = filter.value;
+    const searchTerm = (searchInput?.value || "").trim().toLowerCase();
 
-    const filteredApplications = applications.filter(application =>
-      selectedStatus === "all" ||
-      application.status === selectedStatus
-    );
+    const filteredApplications = applications.filter(application => {
+      const matchesStatus =
+        selectedStatus === "all" ||
+        application.status === selectedStatus;
+
+      const applicantName =
+        (application.full_name || "Unnamed applicant").toLowerCase();
+
+      const matchesSearch = applicantName.includes(searchTerm);
+
+      return matchesStatus && matchesSearch;
+    });
 
     if (!filteredApplications.length) {
-      results.textContent = "No applications match this filter.";
+      results.textContent = "No applications match your search or filter.";
       return;
     }
 
@@ -8605,6 +8619,11 @@ async function loadAffiliateApplications() {
   }
 
   filter.addEventListener("change", renderApplications);
+
+  if (searchInput && !searchInput.dataset.searchListenerAdded) {
+    searchInput.addEventListener("input", renderApplications);
+    searchInput.dataset.searchListenerAdded = "true";
+  }
 
   renderApplications();
 }
