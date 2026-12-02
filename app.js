@@ -6491,13 +6491,25 @@ document.getElementById("courseExamSettingsForm")
       return;
     }
 
-    const { data: authData, error: authError } =
-      await supabaseClient.auth.getUser();
+   const { data: authData, error: authError } =
+  await supabaseClient.auth.getUser();
 
-    if (authError || !authData?.user) {
-      message.textContent = "Please sign in again.";
-      return;
-    }
+const user = authData?.user;
+
+if (authError || !user) {
+  throw new Error("Please sign in again.");
+}
+
+const { data: roles, error: roleError } = await supabaseClient
+  .from("user_roles")
+  .select("role")
+  .eq("user_id", user.id);
+
+if (roleError) throw roleError;
+
+if (!roles?.some(item => item.role === "admin")) {
+  throw new Error("Administrator access is required.");
+}
 
     button.disabled = true;
     message.textContent = "Saving examination settings...";
@@ -8472,10 +8484,29 @@ async function loadAffiliateApplications() {
   const nextButton = document.getElementById("affiliateApplicationsNext");
   const pageInfo = document.getElementById("affiliateApplicationsPageInfo");
 
-  if (!list) return;
+ if (!list) return;
 
-  list.textContent = "Loading affiliate applications...";
+const { data: authData, error: authError } =
+  await supabaseClient.auth.getUser();
 
+const user = authData?.user;
+
+if (authError || !user) {
+  list.textContent = "Please sign in as an administrator.";
+  return;
+}
+
+const { data: roles, error: roleError } = await supabaseClient
+  .from("user_roles")
+  .select("role")
+  .eq("user_id", user.id);
+
+if (roleError || !roles?.some(item => item.role === "admin")) {
+  list.textContent = "Administrator access is required.";
+  return;
+}
+
+list.textContent = "Loading affiliate applications...";
   const { data: applications, error } = await supabaseClient
     .from("affiliate_profiles")
     .select("id, user_id, full_name, status, applied_at")
@@ -8627,7 +8658,7 @@ async function loadAffiliateApplications() {
 const updateData = {
   status: newStatus,
   reviewed_at: new Date().toISOString(),
-  reviewed_by: authData.user.id
+  reviewed_by: user.id
 };
 
 if (newStatus === "approved") {
@@ -8870,9 +8901,29 @@ async function loadAffiliateProducts() {
   const nextButton = document.getElementById("affiliateProductsNext");
   const pageInfo = document.getElementById("affiliateProductsPageInfo");
 
-  if (!list) return;
+ if (!list) return;
 
-  list.textContent = "Loading affiliate products...";
+const { data: authData, error: authError } =
+  await supabaseClient.auth.getUser();
+
+const user = authData?.user;
+
+if (authError || !user) {
+  list.textContent = "Please sign in as an administrator.";
+  return;
+}
+
+const { data: roles, error: roleError } = await supabaseClient
+  .from("user_roles")
+  .select("role")
+  .eq("user_id", user.id);
+
+if (roleError || !roles?.some(item => item.role === "admin")) {
+  list.textContent = "Administrator access is required.";
+  return;
+}
+
+list.textContent = "Loading affiliate products...";
 
   const { data: products, error } = await supabaseClient
     .from("affiliate_products")
@@ -9050,10 +9101,30 @@ editButton.addEventListener("click", async () => {
   }
 
   editButton.disabled = true;
-  editButton.textContent = "Saving...";
+editButton.textContent = "Saving...";
 
-  try {
-    const { error: updateError } = await supabaseClient
+try {
+  const { data: authData, error: authError } =
+    await supabaseClient.auth.getUser();
+
+  const user = authData?.user;
+
+  if (authError || !user) {
+    throw new Error("Please sign in again.");
+  }
+
+  const { data: roles, error: roleError } = await supabaseClient
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
+
+  if (roleError) throw roleError;
+
+  if (!roles?.some(item => item.role === "admin")) {
+    throw new Error("Administrator access is required.");
+  }
+
+  const { error: updateError } = await supabaseClient
       .from("affiliate_products")
       .update({
         product_name: cleanName,
@@ -9101,10 +9172,30 @@ toggleButton.addEventListener("click", async () => {
   toggleButton.textContent = "Updating...";
 
   try {
-    const { error: updateError } = await supabaseClient
-      .from("affiliate_products")
-      .update({ is_active: newStatus })
-      .eq("id", product.id);
+  const { data: authData, error: authError } =
+    await supabaseClient.auth.getUser();
+
+  const user = authData?.user;
+
+  if (authError || !user) {
+    throw new Error("Please sign in again.");
+  }
+
+  const { data: roles, error: roleError } = await supabaseClient
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
+
+  if (roleError) throw roleError;
+
+  if (!roles?.some(item => item.role === "admin")) {
+    throw new Error("Administrator access is required.");
+  }
+
+  const { error: updateError } = await supabaseClient
+    .from("affiliate_products")
+    .update({ is_active: newStatus })
+    .eq("id", product.id);
 
     if (updateError) throw updateError;
 
@@ -9292,10 +9383,29 @@ async function loadAffiliatePerformanceReport() {
   const nextButton = document.getElementById("affiliatePerformanceNext");
   const pageInfo = document.getElementById("affiliatePerformancePageInfo");
 
-  if (!report) return;
+ if (!report) return;
 
-  report.textContent = "Loading affiliate performance...";
+const { data: authData, error: authError } =
+  await supabaseClient.auth.getUser();
 
+const user = authData?.user;
+
+if (authError || !user) {
+  report.textContent = "Please sign in as an administrator.";
+  return;
+}
+
+const { data: roles, error: roleError } = await supabaseClient
+  .from("user_roles")
+  .select("role")
+  .eq("user_id", user.id);
+
+if (roleError || !roles?.some(item => item.role === "admin")) {
+  report.textContent = "Administrator access is required.";
+  return;
+}
+
+report.textContent = "Loading affiliate performance...";
   const { data: clicks, error } = await supabaseClient
     .from("affiliate_clicks")
     .select("affiliate_id, product_id");
@@ -9448,9 +9558,29 @@ async function loadAffiliatePerformanceReport() {
 // StudyFlow Affiliate Overview
 async function loadAffiliateSummary() {
   const summary = document.getElementById("affiliateSummary");
-  if (!summary) return;
+ if (!summary) return;
 
-  summary.textContent = "Loading affiliate statistics...";
+const { data: authData, error: authError } =
+  await supabaseClient.auth.getUser();
+
+const user = authData?.user;
+
+if (authError || !user) {
+  summary.textContent = "Please sign in as an administrator.";
+  return;
+}
+
+const { data: roles, error: roleError } = await supabaseClient
+  .from("user_roles")
+  .select("role")
+  .eq("user_id", user.id);
+
+if (roleError || !roles?.some(item => item.role === "admin")) {
+  summary.textContent = "Administrator access is required.";
+  return;
+}
+
+summary.textContent = "Loading affiliate statistics...";
 
   const { data: affiliates, error } = await supabaseClient
     .from("affiliate_profiles")
