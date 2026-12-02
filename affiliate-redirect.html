@@ -49,15 +49,30 @@
           throw new Error("This referral link is incomplete.");
         }
 
-        const { data: destination, error } = await client.rpc(
-          "track_affiliate_click",
-          {
-            p_referral_code: referralCode,
-            p_product_id: productId
-          }
-        );
+       const controller = new AbortController();
 
-        if (error) throw error;
+const timeoutId = setTimeout(() => {
+  controller.abort();
+}, 15000);
+
+let response;
+
+try {
+  response = await client.rpc(
+    "track_affiliate_click",
+    {
+      p_referral_code: referralCode,
+      p_product_id: productId
+    }
+  ).abortSignal(controller.signal);
+
+} finally {
+  clearTimeout(timeoutId);
+}
+
+const { data: destination, error } = response;
+
+if (error) throw error;
 
       if (typeof destination !== "string" || !destination.trim()) {
         throw new Error("The destination link is invalid.");
@@ -77,13 +92,14 @@
 
         window.location.replace(destinationUrl.href);
 
-      } catch (error) {
-        console.error("Affiliate referral error:", error);
+     } catch (error) {
+  console.error("Affiliate referral error:", error);
 
-        message.textContent =
-          "Sorry, this referral link is invalid or unavailable. " +
-          "Please contact StudyFlow support if you need assistance.";
-      }
+  message.textContent = error.name === "AbortError"
+    ? "The referral service is taking too long to respond. Please try again."
+    : "Sorry, this referral link is invalid or unavailable. " +
+      "Please contact StudyFlow support if you need assistance.";
+}
     }
 
     processAffiliateReferral();
