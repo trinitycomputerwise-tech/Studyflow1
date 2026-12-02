@@ -8658,7 +8658,7 @@ list.textContent = "Loading affiliate applications...";
 const updateData = {
   status: newStatus,
   reviewed_at: new Date().toISOString(),
-  reviewed_by: user.id
+  reviewed_by: authData.user.id
 };
 
 if (newStatus === "approved") {
@@ -9124,17 +9124,25 @@ try {
     throw new Error("Administrator access is required.");
   }
 
-  const { error: updateError } = await supabaseClient
-      .from("affiliate_products")
-      .update({
-        product_name: cleanName,
-        description: cleanDescription || null,
-        destination_url: cleanUrl,
-        commission_type: cleanType,
-        commission_value: cleanValue
-      })
-      .eq("id", product.id);
+ const { data: updatedProduct, error: updateError } =
+  await supabaseClient
+    .from("affiliate_products")
+    .update({
+      product_name: cleanName,
+      description: cleanDescription || null,
+      destination_url: cleanUrl,
+      commission_type: cleanType,
+      commission_value: cleanValue
+    })
+    .eq("id", product.id)
+    .select("id")
+    .maybeSingle();
 
+if (updateError) throw updateError;
+
+if (!updatedProduct) {
+  throw new Error("Product not found or no longer available.");
+}
     if (updateError) throw updateError;
 
     alert("Affiliate product updated successfully.");
