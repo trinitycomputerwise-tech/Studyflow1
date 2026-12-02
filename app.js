@@ -8612,17 +8612,50 @@ async function loadAffiliateApplications() {
                 throw new Error("Please sign in again.");
               }
 
-              const { error: updateError } = await supabaseClient
-                .from("affiliate_profiles")
-                .update({
-                  status: newStatus,
-                  reviewed_at: new Date().toISOString(),
-                  reviewed_by: authData.user.id
-                })
-                .eq("id", application.id);
+             let updateError = null;
 
-              if (updateError) throw updateError;
+const updateData = {
+  status: newStatus,
+  reviewed_at: new Date().toISOString(),
+  reviewed_by: authData.user.id
+};
 
+if (newStatus === "approved") {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const randomBytes = crypto.getRandomValues(new Uint8Array(8));
+
+    const referralCode = "SF" +
+      Array.from(randomBytes, byte =>
+        byte.toString(16).padStart(2, "0")
+      ).join("").toUpperCase();
+
+    const { error } = await supabaseClient
+      .from("affiliate_profiles")
+      .update({
+        ...updateData,
+        referral_code: referralCode
+      })
+      .eq("id", application.id);
+
+    if (!error) {
+      updateError = null;
+      break;
+    }
+
+    updateError = error;
+
+    if (error.code !== "23505") break;
+  }
+} else {
+  const { error } = await supabaseClient
+    .from("affiliate_profiles")
+    .update(updateData)
+    .eq("id", application.id);
+
+  updateError = error;
+}
+
+if (updateError) throw updateError;
               alert("Affiliate application " + newStatus + ".");
 
               await loadAffiliateApplications();
