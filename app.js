@@ -1379,6 +1379,7 @@ async function updateUnreadMessageCount() {
   countBadge.textContent = unread;
   countBadge.hidden = unread === 0;
 }
+
 async function loadTutorConversations() {
   const list = document.getElementById("tutorConversationList");
   const messagePanel = document.getElementById("tutorMessagePanel");
