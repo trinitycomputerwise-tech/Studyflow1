@@ -45,10 +45,14 @@
         const referralCode = params.get("code");
         const productId = params.get("product");
 
-        if (!referralCode || !productId) {
-          throw new Error("This referral link is incomplete.");
-        }
-
+        if (
+  !referralCode ||
+  !/^SF[0-9A-F]{16}$/i.test(referralCode) ||
+  !productId ||
+  !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productId)
+) {
+  throw new Error("This referral link is invalid or incomplete.");
+}
        const controller = new AbortController();
 
 const timeoutId = setTimeout(() => {
