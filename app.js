@@ -8663,14 +8663,12 @@ async function loadAffiliateApplications() {
     renderApplications();
   });
 
-  if (searchInput && !searchInput.dataset.searchListenerAdded) {
-    searchInput.addEventListener("input", () => {
-      currentAffiliateApplicationsPage = 1;
-      renderApplications();
-    });
-
-    searchInput.dataset.searchListenerAdded = "true";
-  }
+ if (searchInput) {
+  searchInput.oninput = () => {
+    currentAffiliateApplicationsPage = 1;
+    renderApplications();
+  };
+}
 
   if (previousButton) {
     previousButton.onclick = () => {
@@ -9057,14 +9055,12 @@ async function loadAffiliateProducts() {
     });
   }
 
-  if (searchInput && !searchInput.dataset.searchListenerAdded) {
-    searchInput.addEventListener("input", () => {
-      currentAffiliateProductsPage = 1;
-      renderProducts();
-    });
-
-    searchInput.dataset.searchListenerAdded = "true";
-  }
+  if (searchInput) {
+  searchInput.oninput = () => {
+    currentAffiliateProductsPage = 1;
+    renderProducts();
+  };
+}
 
   if (previousButton) {
     previousButton.onclick = () => {
@@ -9132,7 +9128,7 @@ async function loadAffiliateProductsForUsers() {
 
   container.replaceChildren();
 
- products.forEach(async product => {
+  for (const product of products) {
     const card = document.createElement("div");
     card.className = "panel";
     card.style.marginBottom = "12px";
@@ -9199,13 +9195,18 @@ clicks.textContent = clickError
   copyButton
 );
     container.appendChild(card);
-  });
+    }
 }
-
 let currentAffiliatePerformancePage = 1;
 const affiliatePerformancePerPage = 10;
+
+
 async function loadAffiliatePerformanceReport() {
   const report = document.getElementById("affiliatePerformanceReport");
+  const previousButton = document.getElementById("affiliatePerformancePrevious");
+  const nextButton = document.getElementById("affiliatePerformanceNext");
+  const pageInfo = document.getElementById("affiliatePerformancePageInfo");
+
   if (!report) return;
 
   report.textContent = "Loading affiliate performance...";
@@ -9222,6 +9223,11 @@ async function loadAffiliatePerformanceReport() {
 
   if (!clicks?.length) {
     report.textContent = "No affiliate referral clicks have been recorded yet.";
+
+    if (pageInfo) pageInfo.textContent = "Page 1 of 1";
+    if (previousButton) previousButton.disabled = true;
+    if (nextButton) nextButton.disabled = true;
+
     return;
   }
 
@@ -9258,28 +9264,99 @@ async function loadAffiliatePerformanceReport() {
     totals.set(key, (totals.get(key) || 0) + 1);
   });
 
+  const performanceRecords = Array.from(totals, ([key, count]) => {
+    const [affiliateId, productId] = key.split(":");
+
+    const affiliate = affiliateMap.get(affiliateId);
+    const product = productMap.get(productId);
+
+    return {
+      affiliateName: affiliate?.full_name || "Unknown affiliate",
+      productName: product?.product_name || "Unknown product",
+      clicks: count
+    };
+  });
+
   report.replaceChildren();
 
   const totalHeading = document.createElement("h3");
   totalHeading.textContent = "Total referral clicks: " + clicks.length;
   report.appendChild(totalHeading);
 
-  totals.forEach((count, key) => {
-    const [affiliateId, productId] = key.split(":");
-    const affiliate = affiliateMap.get(affiliateId);
-    const product = productMap.get(productId);
+  const results = document.createElement("div");
+  report.appendChild(results);
 
-    const item = document.createElement("p");
-    item.textContent =
-      (affiliate?.full_name || "Unknown affiliate") +
-      " — " +
-      (product?.product_name || "Unknown product") +
-      ": " +
-      count +
-      " clicks";
+  const totalPages = Math.max(
+    1,
+    Math.ceil(performanceRecords.length / affiliatePerformancePerPage)
+  );
 
-    report.appendChild(item);
-  });
+  if (currentAffiliatePerformancePage > totalPages) {
+    currentAffiliatePerformancePage = totalPages;
+  }
+
+  if (currentAffiliatePerformancePage < 1) {
+    currentAffiliatePerformancePage = 1;
+  }
+
+  function renderPerformance() {
+    results.replaceChildren();
+
+    const startIndex =
+      (currentAffiliatePerformancePage - 1) * affiliatePerformancePerPage;
+
+    const paginatedRecords = performanceRecords.slice(
+      startIndex,
+      startIndex + affiliatePerformancePerPage
+    );
+
+    paginatedRecords.forEach(record => {
+      const item = document.createElement("p");
+
+      item.textContent =
+        record.affiliateName +
+        " — " +
+        record.productName +
+        ": " +
+        record.clicks +
+        " clicks";
+
+      results.appendChild(item);
+    });
+
+    if (pageInfo) {
+      pageInfo.textContent =
+        `Page ${currentAffiliatePerformancePage} of ${totalPages}`;
+    }
+
+    if (previousButton) {
+      previousButton.disabled = currentAffiliatePerformancePage <= 1;
+    }
+
+    if (nextButton) {
+      nextButton.disabled = currentAffiliatePerformancePage >= totalPages;
+    }
+  }
+
+  if (previousButton) {
+    previousButton.onclick = () => {
+      if (currentAffiliatePerformancePage > 1) {
+        currentAffiliatePerformancePage--;
+        renderPerformance();
+      }
+    };
+  }
+
+  if (nextButton) {
+    nextButton.onclick = () => {
+      if (currentAffiliatePerformancePage < totalPages) {
+        currentAffiliatePerformancePage++;
+        renderPerformance();
+      }
+    };
+  }
+
+  renderPerformance();
 }
 
 // StudyFlow Affiliate Overview
