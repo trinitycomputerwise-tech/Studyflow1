@@ -59,11 +59,18 @@
 
         if (error) throw error;
 
-        const destinationUrl = new URL(destination);
+      if (typeof destination !== "string" || !destination.trim()) {
+        throw new Error("The destination link is invalid.");
+      }
 
-        if (destinationUrl.protocol !== "https:") {
-          throw new Error("The destination link is not secure.");
-        }
+      const destinationUrl = new URL(destination);
+
+      if (
+        destinationUrl.protocol !== "https:" ||
+        !destinationUrl.hostname
+      ) {
+        throw new Error("The destination link is not secure.");
+      }
 
         message.textContent =
           "Referral recorded successfully. Redirecting you now...";
