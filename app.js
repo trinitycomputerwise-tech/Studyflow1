@@ -8324,10 +8324,15 @@ if (affiliateApplicationForm) {
       document.getElementById("affiliateFullName").value.trim();
 
     if (!fullName) {
-      statusElement.textContent = "Please enter your full name.";
-      return;
-    }
+  statusElement.textContent = "Please enter your full name.";
+  return;
+}
 
+if (fullName.length > 100) {
+  statusElement.textContent =
+    "Your full name must not exceed 100 characters.";
+  return;
+}
     submitButton.disabled = true;
     submitButton.textContent = "Submitting...";
 
@@ -8431,7 +8436,7 @@ async function loadAffiliateApplicationStatus() {
 
   form.hidden = true;
 
-  if (profile.status === "approved") {
+ if (profile.status === "approved" && profile.referral_code) {
     statusElement.textContent =
       "Congratulations! Your affiliate application has been approved. Your referral code is: " +
       profile.referral_code;
@@ -8440,6 +8445,10 @@ async function loadAffiliateApplicationStatus() {
       productsSection.hidden = false;
       await loadAffiliateProductsForUsers();
     }
+
+     } else if (profile.status === "approved") {
+    statusElement.textContent =
+      "Your application is approved, but your referral code is missing. Please contact StudyFlow support.";
 
   } else if (profile.status === "rejected") {
     statusElement.textContent =
@@ -8629,16 +8638,26 @@ if (newStatus === "approved") {
         byte.toString(16).padStart(2, "0")
       ).join("").toUpperCase();
 
-    const { error } = await supabaseClient
+    const { data: updatedApplication, error } = await supabaseClient
       .from("affiliate_profiles")
       .update({
         ...updateData,
         referral_code: referralCode
       })
-      .eq("id", application.id);
+      .eq("id", application.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
 
-    if (!error) {
+    if (!error && updatedApplication) {
       updateError = null;
+      break;
+    }
+
+    if (!error && !updatedApplication) {
+      updateError = new Error(
+        "This application has already been reviewed. Please refresh the list."
+      );
       break;
     }
 
@@ -8647,12 +8666,21 @@ if (newStatus === "approved") {
     if (error.code !== "23505") break;
   }
 } else {
-  const { error } = await supabaseClient
+  const { data: updatedApplication, error } = await supabaseClient
     .from("affiliate_profiles")
     .update(updateData)
-    .eq("id", application.id);
+    .eq("id", application.id)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
 
   updateError = error;
+
+  if (!error && !updatedApplication) {
+    updateError = new Error(
+      "This application has already been reviewed. Please refresh the list."
+    );
+  }
 }
 
 if (updateError) throw updateError;
@@ -8776,9 +8804,20 @@ if (
 
       const user = authData?.user;
 
-      if (authError || !user) {
-        throw new Error("Please sign in first.");
-      }
+if (authError || !user) {
+  throw new Error("Please sign in first.");
+}
+
+const { data: roles, error: roleError } = await supabaseClient
+  .from("user_roles")
+  .select("role")
+  .eq("user_id", user.id);
+
+if (roleError) throw roleError;
+
+if (!roles?.some(item => item.role === "admin")) {
+  throw new Error("Administrator access is required.");
+}
 
       const { error } = await supabaseClient
         .from("affiliate_products")
@@ -9049,24 +9088,33 @@ try {
           return;
         }
 
-        toggleButton.disabled = true;
-        toggleButton.textContent = "Updating...";
+       toggleButton.disabled = true;
+toggleButton.textContent = "Updating...";
 
-        const { error: updateError } = await supabaseClient
-          .from("affiliate_products")
-          .update({ is_active: newStatus })
-          .eq("id", product.id);
+try {
+  const { error: updateError } = await supabaseClient
+    .from("affiliate_products")
+    .update({ is_active: newStatus })
+    .eq("id", product.id);
 
-        if (updateError) {
-          console.error("Affiliate product update error:", updateError);
-          alert("Could not update product: " + updateError.message);
-          toggleButton.disabled = false;
-          toggleButton.textContent =
-            product.is_active ? "Deactivate Product" : "Reactivate Product";
-          return;
-        }
+  if (updateError) throw updateError;
 
-        await loadAffiliateProducts();
+  alert(
+    "Product successfully " +
+    (newStatus ? "reactivated." : "deactivated.")
+  );
+
+  await loadAffiliateProducts();
+
+} catch (error) {
+  console.error("Affiliate product update error:", error);
+
+  alert("Could not update product: " + error.message);
+
+toggleButton.disabled = false;
+toggleButton.textContent =
+  product.is_active ? "Deactivate Product" : "Reactivate Product";
+}
       });
 
       card.append(
@@ -9132,10 +9180,11 @@ async function loadAffiliateProductsForUsers() {
     .eq("status", "approved")
     .maybeSingle();
 
-  if (profileError || !profile) {
-    container.textContent = "Your approved affiliate profile could not be found.";
-    return;
-  }
+ if (profileError || !profile || !profile.referral_code) {
+  container.textContent =
+    "Your approved affiliate profile or referral code could not be found.";
+  return;
+}
 
   const { data: products, error } = await supabaseClient
     .from("affiliate_products")
@@ -9263,20 +9312,21 @@ async function loadAffiliatePerformanceReport() {
     .from("affiliate_profiles")
     .select("id, full_name, referral_code");
 
-  if (affiliateError) {
-    report.textContent = "Could not load affiliate details.";
-    return;
-  }
+ if (affiliateError) {
+  console.error("Affiliate details error:", affiliateError);
+  report.textContent = "Could not load affiliate details.";
+  return;
+}
 
   const { data: products, error: productError } = await supabaseClient
     .from("affiliate_products")
     .select("id, product_name");
 
-  if (productError) {
-    report.textContent = "Could not load product details.";
-    return;
-  }
-
+ if (productError) {
+  console.error("Affiliate product details error:", productError);
+  report.textContent = "Could not load product details.";
+  return;
+}
   const affiliateMap = new Map(
     (affiliates || []).map(item => [item.id, item])
   );
