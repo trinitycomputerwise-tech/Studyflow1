@@ -8736,7 +8736,12 @@ if (affiliateProductForm) {
       document.getElementById("affiliateCommissionValue").value
     );
 
-   if (!productName || !Number.isFinite(commissionValue) || commissionValue < 0) {
+if (
+  !productName ||
+  !["percentage", "fixed"].includes(commissionType) ||
+  !Number.isFinite(commissionValue) ||
+  commissionValue < 0
+) {
     statusElement.textContent = "Please enter valid product details and commission.";
     return;
   }
@@ -8994,30 +8999,35 @@ async function loadAffiliateProducts() {
           return;
         }
 
-        editButton.disabled = true;
-        editButton.textContent = "Saving...";
+       editButton.disabled = true;
+editButton.textContent = "Saving...";
 
-        const { error: updateError } = await supabaseClient
-          .from("affiliate_products")
-          .update({
-            product_name: cleanName,
-            description: cleanDescription || null,
-            destination_url: cleanUrl,
-            commission_type: cleanType,
-            commission_value: cleanValue
-          })
-          .eq("id", product.id);
+try {
+  const { error: updateError } = await supabaseClient
+    .from("affiliate_products")
+    .update({
+      product_name: cleanName,
+      description: cleanDescription || null,
+      destination_url: cleanUrl,
+      commission_type: cleanType,
+      commission_value: cleanValue
+    })
+    .eq("id", product.id);
 
-        if (updateError) {
-          console.error("Affiliate product edit error:", updateError);
-          alert("Could not update product: " + updateError.message);
-          editButton.disabled = false;
-          editButton.textContent = "Edit Product";
-          return;
-        }
+  if (updateError) throw updateError;
 
-        await loadAffiliateProducts();
-      });
+  alert("Affiliate product updated successfully.");
+
+  await loadAffiliateProducts();
+
+} catch (error) {
+  console.error("Affiliate product edit error:", error);
+
+  alert("Could not update product: " + error.message);
+
+  editButton.disabled = false;
+  editButton.textContent = "Edit Product";
+}
 
       // Deactivate or reactivate product
       const toggleButton = document.createElement("button");
