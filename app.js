@@ -9342,18 +9342,39 @@ async function loadAffiliateProductsForUsers() {
   return;
 }
 
-  const { data: products, error } = await supabaseClient
-    .from("affiliate_products")
-    .select("id, product_name, description, commission_type, commission_value")
-    .eq("is_active", true)
-    .order("created_at", { ascending: false });
+   let products = [];
+  let from = 0;
+  const batchSize = 500;
+  let productError = null;
 
-  if (error) {
-    console.error("Affiliate products error:", error);
+  while (true) {
+    const { data: batch, error } = await supabaseClient
+      .from("affiliate_products")
+      .select("id, product_name, description, commission_type, commission_value, created_at")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + batchSize - 1);
+
+    if (error) {
+      productError = error;
+      break;
+    }
+
+    products.push(...(batch || []));
+
+    if (!batch || batch.length < batchSize) {
+      break;
+    }
+
+    from += batchSize;
+  }
+
+  if (productError) {
+    console.error("Affiliate products error:", productError);
     container.textContent = "Could not load available products.";
     return;
   }
-
   if (!products?.length) {
     container.textContent = "There are currently no products available.";
     return;
@@ -9430,6 +9451,7 @@ clicks.textContent = clickError
     container.appendChild(card);
     }
 }
+
 let currentAffiliatePerformancePage = 1;
 const affiliatePerformancePerPage = 10;
 
@@ -9505,25 +9527,69 @@ report.textContent = "Loading affiliate performance...";
     return;
   }
 
-  const { data: affiliates, error: affiliateError } = await supabaseClient
-    .from("affiliate_profiles")
-    .select("id, full_name, referral_code");
+   let affiliates = [];
+  let affiliateFrom = 0;
+  const affiliateBatchSize = 500;
+  let affiliateError = null;
 
- if (affiliateError) {
-  console.error("Affiliate details error:", affiliateError);
-  report.textContent = "Could not load affiliate details.";
-  return;
-}
+  while (true) {
+    const { data: batch, error } = await supabaseClient
+      .from("affiliate_profiles")
+      .select("id, full_name, referral_code")
+      .order("id", { ascending: true })
+      .range(affiliateFrom, affiliateFrom + affiliateBatchSize - 1);
 
-  const { data: products, error: productError } = await supabaseClient
-    .from("affiliate_products")
-    .select("id, product_name");
+    if (error) {
+      affiliateError = error;
+      break;
+    }
 
- if (productError) {
-  console.error("Affiliate product details error:", productError);
-  report.textContent = "Could not load product details.";
-  return;
-}
+    affiliates.push(...(batch || []));
+
+    if (!batch || batch.length < affiliateBatchSize) {
+      break;
+    }
+
+    affiliateFrom += affiliateBatchSize;
+  }
+
+  if (affiliateError) {
+    console.error("Affiliate details error:", affiliateError);
+    report.textContent = "Could not load affiliate details.";
+    return;
+  }
+
+   let products = [];
+  let productFrom = 0;
+  const productBatchSize = 500;
+  let productError = null;
+
+  while (true) {
+    const { data: batch, error } = await supabaseClient
+      .from("affiliate_products")
+      .select("id, product_name")
+      .order("id", { ascending: true })
+      .range(productFrom, productFrom + productBatchSize - 1);
+
+    if (error) {
+      productError = error;
+      break;
+    }
+
+    products.push(...(batch || []));
+
+    if (!batch || batch.length < productBatchSize) {
+      break;
+    }
+
+    productFrom += productBatchSize;
+  }
+
+  if (productError) {
+    console.error("Affiliate product details error:", productError);
+    report.textContent = "Could not load product details.";
+    return;
+  }
   const affiliateMap = new Map(
     (affiliates || []).map(item => [item.id, item])
   );
