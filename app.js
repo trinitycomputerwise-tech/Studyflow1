@@ -9200,12 +9200,19 @@ toggleButton.addEventListener("click", async () => {
     throw new Error("Administrator access is required.");
   }
 
-  const { error: updateError } = await supabaseClient
+  const { data: updatedProduct, error: updateError } =
+  await supabaseClient
     .from("affiliate_products")
     .update({ is_active: newStatus })
-    .eq("id", product.id);
+    .eq("id", product.id)
+    .select("id")
+    .maybeSingle();
 
-    if (updateError) throw updateError;
+if (updateError) throw updateError;
+
+if (!updatedProduct) {
+  throw new Error("Product not found or no longer available.");
+}
 
     alert(
       "Product successfully " +
@@ -9336,7 +9343,7 @@ clicks.textContent = clickError
    
    const commission = document.createElement("p");
     commission.textContent =
-      "Commission: " +
+      "Advertised commission (not yet automated): " +
       (product.commission_type === "percentage"
         ? product.commission_value + "%"
         : "₦" + product.commission_value);
@@ -9414,16 +9421,38 @@ if (roleError || !roles?.some(item => item.role === "admin")) {
 }
 
 report.textContent = "Loading affiliate performance...";
-  const { data: clicks, error } = await supabaseClient
-    .from("affiliate_clicks")
-    .select("affiliate_id, product_id");
+    let clicks = [];
+  let from = 0;
+  const batchSize = 500;
+  let clickError = null;
 
-  if (error) {
-    console.error("Affiliate performance error:", error);
+  while (true) {
+    const { data: batch, error } = await supabaseClient
+      .from("affiliate_clicks")
+      .select("affiliate_id, product_id")
+      .order("clicked_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + batchSize - 1);
+
+    if (error) {
+      clickError = error;
+      break;
+    }
+
+    clicks.push(...(batch || []));
+
+    if (!batch || batch.length < batchSize) {
+      break;
+    }
+
+    from += batchSize;
+  }
+
+  if (clickError) {
+    console.error("Affiliate performance error:", clickError);
     report.textContent = "Could not load affiliate performance.";
     return;
   }
-
   if (!clicks?.length) {
     report.textContent = "No affiliate referral clicks have been recorded yet.";
 
@@ -9590,9 +9619,15 @@ if (roleError || !roles?.some(item => item.role === "admin")) {
 
 summary.textContent = "Loading affiliate statistics...";
 
-  const { data: affiliates, error } = await supabaseClient
+   const { data: affiliates, error } = await supabaseClient
     .from("affiliate_profiles")
-    .select("status");
+    .select("status", { count: "exact" });
+
+  if (error) {
+    console.error("Affiliate summary error:", error);
+    summary.textContent = "Could not load affiliate statistics.";
+    return;
+  }
 
   if (error) {
     console.error("Affiliate summary error:", error);
