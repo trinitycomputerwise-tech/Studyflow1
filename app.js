@@ -8507,13 +8507,35 @@ if (roleError || !roles?.some(item => item.role === "admin")) {
 }
 
 list.textContent = "Loading affiliate applications...";
-  const { data: applications, error } = await supabaseClient
-    .from("affiliate_profiles")
-    .select("id, user_id, full_name, status, applied_at")
-    .order("applied_at", { ascending: false });
+   let applications = [];
+  let from = 0;
+  const batchSize = 500;
+  let applicationError = null;
 
-  if (error) {
-    console.error("Affiliate applications error:", error);
+  while (true) {
+    const { data: batch, error } = await supabaseClient
+      .from("affiliate_profiles")
+      .select("id, user_id, full_name, status, applied_at")
+      .order("applied_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + batchSize - 1);
+
+    if (error) {
+      applicationError = error;
+      break;
+    }
+
+    applications.push(...(batch || []));
+
+    if (!batch || batch.length < batchSize) {
+      break;
+    }
+
+    from += batchSize;
+  }
+
+  if (applicationError) {
+    console.error("Affiliate applications error:", applicationError);
     list.textContent = "Could not load affiliate applications.";
     return;
   }
@@ -8925,13 +8947,35 @@ if (roleError || !roles?.some(item => item.role === "admin")) {
 
 list.textContent = "Loading affiliate products...";
 
-  const { data: products, error } = await supabaseClient
-    .from("affiliate_products")
-    .select("id, product_name, description, destination_url, commission_type, commission_value, is_active, created_at")
-    .order("created_at", { ascending: false });
+   let products = [];
+  let from = 0;
+  const batchSize = 500;
+  let productError = null;
 
-  if (error) {
-    console.error("Affiliate products loading error:", error);
+  while (true) {
+    const { data: batch, error } = await supabaseClient
+      .from("affiliate_products")
+      .select("id, product_name, description, destination_url, commission_type, commission_value, is_active, created_at")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + batchSize - 1);
+
+    if (error) {
+      productError = error;
+      break;
+    }
+
+    products.push(...(batch || []));
+
+    if (!batch || batch.length < batchSize) {
+      break;
+    }
+
+    from += batchSize;
+  }
+
+  if (productError) {
+    console.error("Affiliate products loading error:", productError);
     list.textContent = "Could not load affiliate products.";
     return;
   }
@@ -9143,7 +9187,6 @@ if (updateError) throw updateError;
 if (!updatedProduct) {
   throw new Error("Product not found or no longer available.");
 }
-    if (updateError) throw updateError;
 
     alert("Affiliate product updated successfully.");
     await loadAffiliateProducts();
@@ -9261,13 +9304,12 @@ list.appendChild(card);
     };
   }
 
-  if (nextButton) {
-    nextButton.onclick = () => {
-      currentAffiliateProductsPage++;
-      renderProducts();
-    };
-  }
-
+if (nextButton) {
+  nextButton.onclick = () => {
+    currentAffiliateProductsPage++;
+    renderProducts();
+  };
+}
   renderProducts();
 }
 
@@ -9619,34 +9661,46 @@ if (roleError || !roles?.some(item => item.role === "admin")) {
 
 summary.textContent = "Loading affiliate statistics...";
 
-   const { data: affiliates, error } = await supabaseClient
-    .from("affiliate_profiles")
-    .select("status", { count: "exact" });
-
-  if (error) {
-    console.error("Affiliate summary error:", error);
-    summary.textContent = "Could not load affiliate statistics.";
-    return;
-  }
-
-  if (error) {
-    console.error("Affiliate summary error:", error);
-    summary.textContent = "Could not load affiliate statistics.";
-    return;
-  }
-
-  const counts = {
-    total: affiliates?.length || 0,
+     const counts = {
+    total: 0,
     pending: 0,
     approved: 0,
     rejected: 0
   };
 
-  (affiliates || []).forEach(affiliate => {
-    if (Object.prototype.hasOwnProperty.call(counts, affiliate.status)) {
-      counts[affiliate.status]++;
+  let from = 0;
+  const batchSize = 500;
+
+  while (true) {
+    const { data: batch, error: batchError } = await supabaseClient
+      .from("affiliate_profiles")
+      .select("status")
+      .order("id", { ascending: true })
+      .range(from, from + batchSize - 1);
+
+    if (batchError) {
+      console.error("Affiliate summary error:", batchError);
+      summary.textContent = "Could not load affiliate statistics.";
+      return;
     }
-  });
+
+    counts.total += (batch || []).length;
+
+    (batch || []).forEach(affiliate => {
+      if (
+        Object.prototype.hasOwnProperty.call(counts, affiliate.status) &&
+        affiliate.status !== "total"
+      ) {
+        counts[affiliate.status]++;
+      }
+    });
+
+    if (!batch || batch.length < batchSize) {
+      break;
+    }
+
+    from += batchSize;
+  }
 
   summary.replaceChildren();
 
