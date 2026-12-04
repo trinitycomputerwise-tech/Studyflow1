@@ -7,6 +7,49 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY
 );
+
+// ===== STUDYFLOW INTERNAL AFFILIATE REFERRAL =====
+const STUDYFLOW_AFFILIATE_STORAGE_KEY =
+  "studyflow.internalAffiliateReferral";
+
+function captureStudyFlowAffiliateReferral() {
+  const params = new URLSearchParams(window.location.search);
+  const code = (params.get("ref") || "").trim().toUpperCase();
+
+  if (!/^SF[0-9A-F]{16}$/.test(code)) return;
+
+  localStorage.setItem(
+    STUDYFLOW_AFFILIATE_STORAGE_KEY,
+    JSON.stringify({
+      code,
+      expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000
+    })
+  );
+}
+
+function getStudyFlowAffiliateReferralCode() {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(STUDYFLOW_AFFILIATE_STORAGE_KEY) || "null"
+    );
+
+    if (
+      !saved ||
+      !/^SF[0-9A-F]{16}$/.test(saved.code) ||
+      !Number.isFinite(saved.expiresAt) ||
+      Date.now() > saved.expiresAt
+    ) {
+      localStorage.removeItem(STUDYFLOW_AFFILIATE_STORAGE_KEY);
+      return null;
+    }
+
+    return saved.code;
+  } catch {
+    localStorage.removeItem(STUDYFLOW_AFFILIATE_STORAGE_KEY);
+    return null;
+  }
+}
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const todayISO = () => {
@@ -3482,7 +3525,8 @@ async function downloadStudyMaterial(id) {
         await supabaseClient.functions.invoke("Paystack-Payment", {
           body: {
             action: "initialize",
-            materialId: material.id
+            materialId: material.id,
+            referralCode: getStudyFlowAffiliateReferralCode()
           }
         });
 
@@ -4872,7 +4916,8 @@ async function subscribeToPremium(plan) {
       await supabaseClient.functions.invoke("Paystack-Payment", {
         body: {
           action: "initialize_premium",
-          plan: plan
+          plan: plan,
+          referralCode: getStudyFlowAffiliateReferralCode()
         }
       });
 
@@ -4945,8 +4990,10 @@ async function loadPremiumMembershipStatus() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  captureStudyFlowAffiliateReferral();
   loadPremiumMembershipStatus();
 });
+
 async function loadTutorPayoutRequests() {
   const list = document.getElementById("tutorPayoutRequestsList");
 
@@ -5494,10 +5541,11 @@ async function purchaseCourse(courseId) {
 
     const { data: paymentData, error: paymentError } =
       await supabaseClient.functions.invoke("Paystack-Payment", {
-        body: {
-          action: "initialize_course",
-          courseId
-        }
+       body: {
+        action: "initialize_course",
+        courseId,
+        referralCode: getStudyFlowAffiliateReferralCode()
+      }
       });
 
     if (paymentError || !paymentData?.authorization_url) {
