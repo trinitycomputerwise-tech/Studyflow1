@@ -9983,6 +9983,86 @@ async function loadAffiliatePayouts() {
       return;
     }
 
+    
+// LOAD COMPLETED AFFILIATE PAYOUT HISTORY
+const history = document.getElementById("affiliatePayoutHistory");
+
+if (history) {
+  history.textContent = "Loading completed payouts...";
+
+  try {
+    const { data: payouts, error: payoutError } =
+      await supabaseClient
+        .from("affiliate_payouts")
+        .select("id, affiliate_id, amount_ngn, transfer_reference, paid_at, status")
+        .eq("status", "paid")
+        .order("paid_at", { ascending: false })
+        .limit(50);
+
+    if (payoutError) throw payoutError;
+
+    history.replaceChildren();
+
+    if (!payouts || payouts.length === 0) {
+      history.textContent = "No completed affiliate payouts yet.";
+    } else {
+      const affiliateIds = [
+        ...new Set(payouts.map(item => item.affiliate_id))
+      ];
+
+      const { data: payoutAffiliates, error: payoutAffiliateError } =
+        await supabaseClient
+          .from("affiliate_profiles")
+          .select("id, full_name")
+          .in("id", affiliateIds);
+
+      if (payoutAffiliateError) throw payoutAffiliateError;
+
+      const payoutAffiliateMap = new Map(
+        (payoutAffiliates || []).map(item => [item.id, item])
+      );
+
+      payouts.forEach(payout => {
+        const card = document.createElement("div");
+        card.className = "panel";
+        card.style.marginBottom = "12px";
+
+        const affiliate = payoutAffiliateMap.get(payout.affiliate_id);
+
+        const heading = document.createElement("h4");
+        heading.textContent = affiliate?.full_name || "Affiliate";
+
+        const amount = document.createElement("p");
+        amount.textContent =
+          "Amount paid: ₦" +
+          Number(payout.amount_ngn).toLocaleString("en-NG", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+
+        const reference = document.createElement("p");
+        reference.textContent =
+          "Transfer reference: " + (payout.transfer_reference || "Not available");
+
+        const date = document.createElement("p");
+        date.textContent =
+          "Payment date: " +
+          (payout.paid_at
+            ? new Date(payout.paid_at).toLocaleString("en-NG")
+            : "Not available");
+
+        card.append(heading, amount, reference, date);
+        history.appendChild(card);
+      });
+    }
+  } catch (historyError) {
+    console.error("Affiliate payout history error:", historyError);
+    history.textContent =
+      "Could not load payout history: " + historyError.message;
+  }
+}
+
+
     summary.textContent = "Loading pending affiliate commissions...";
     list.textContent = "Loading affiliate payout information...";
 
@@ -10248,3 +10328,13 @@ payoutButton.addEventListener("click", async () => {
 card.appendChild(payoutButton);
 
 list.appendChild(card);
+
+    });
+
+  } catch (error) {
+    console.error("Affiliate payout loading error:", error);
+    summary.textContent = "Could not load affiliate payout information.";
+    list.textContent = error.message;
+  }
+}
+
