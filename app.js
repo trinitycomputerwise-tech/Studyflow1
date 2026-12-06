@@ -1377,6 +1377,7 @@ if (view === "affiliates") loadAffiliateApplications();
 if (view === "affiliates") loadAffiliateProducts();
 if (view === "affiliates") loadAffiliatePerformanceReport();
 if (view === "affiliates") loadAffiliateSummary();
+if (view === "affiliates") loadAffiliatePayouts();
 if (view === "affiliate-program") loadAffiliateApplicationStatus();
   window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -9949,4 +9950,191 @@ summary.textContent = "Loading affiliate statistics...";
     item.textContent = label + ": " + value;
     summary.appendChild(item);
   });
+}
+
+
+async function loadAffiliatePayouts() {
+  const summary = document.getElementById("affiliatePayoutSummary");
+  const list = document.getElementById("affiliatePayoutsList");
+
+  if (!summary || !list) return;
+
+  summary.textContent = "Checking administrator access...";
+  list.textContent = "";
+
+  try {
+    const { data: authData, error: authError } =
+      await supabaseClient.auth.getUser();
+
+    const user = authData?.user;
+
+    if (authError || !user) {
+      summary.textContent = "Please sign in as an administrator.";
+      return;
+    }
+
+    const { data: roles, error: roleError } = await supabaseClient
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id);
+
+    if (roleError || !roles?.some(item => item.role === "admin")) {
+      summary.textContent = "Administrator access is required.";
+      return;
+    }
+
+    summary.textContent = "Loading pending affiliate commissions...";
+    list.textContent = "Loading affiliate payout information...";
+
+    const { data: commissions, error: commissionError } =
+      await supabaseClient
+        .from("affiliate_commissions")
+        .select("id, affiliate_id, source_type, commission_amount_ngn, created_at")
+        .eq("status", "pending")
+        .order("created_at", { ascending: false });
+
+    if (commissionError) throw commissionError;
+
+    if (!commissions || commissions.length === 0) {
+      summary.textContent = "No pending affiliate commissions.";
+      list.textContent = "There are currently no affiliate commissions awaiting payment.";
+      return;
+    }
+
+    const affiliateIds = [
+      ...new Set(commissions.map(item => item.affiliate_id))
+    ];
+
+    const { data: affiliates, error: affiliateError } =
+      await supabaseClient
+        .from("affiliate_profiles")
+        .select("id, full_name")
+        .in("id", affiliateIds);
+
+    if (affiliateError) throw affiliateError;
+
+    const { data: bankDetails, error: bankError } =
+      await supabaseClient
+        .from("affiliate_payout_details")
+        .select("affiliate_id, bank_name, account_name, account_number, bank_code")
+        .in("affiliate_id", affiliateIds);
+
+    if (bankError) throw bankError;
+
+    const affiliateMap = new Map(
+      (affiliates || []).map(item => [item.id, item])
+    );
+
+    const bankMap = new Map(
+      (bankDetails || []).map(item => [item.affiliate_id, item])
+    );
+
+    const grouped = new Map();
+
+    commissions.forEach(commission => {
+      if (!grouped.has(commission.affiliate_id)) {
+        grouped.set(commission.affiliate_id, []);
+      }
+
+      grouped.get(commission.affiliate_id).push(commission);
+    });
+
+    const totalPending = commissions.reduce(
+      (sum, item) => sum + Number(item.commission_amount_ngn || 0),
+      0
+    );
+
+    summary.replaceChildren();
+
+    const totalText = document.createElement("p");
+    totalText.textContent =
+      "Total pending commissions: ₦" + totalPending.toLocaleString("en-NG", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+    const affiliateText = document.createElement("p");
+    affiliateText.textContent =
+      "Affiliates awaiting payment: " + grouped.size;
+
+    const commissionText = document.createElement("p");
+    commissionText.textContent =
+      "Pending commission records: " + commissions.length;
+
+    summary.append(totalText, affiliateText, commissionText);
+
+    list.replaceChildren();
+
+    grouped.forEach((items, affiliateId) => {
+      const affiliate = affiliateMap.get(affiliateId);
+      const bank = bankMap.get(affiliateId);
+
+      const total = items.reduce(
+        (sum, item) => sum + Number(item.commission_amount_ngn || 0),
+        0
+      );
+
+      const card = document.createElement("div");
+      card.className = "panel";
+      card.style.marginBottom = "12px";
+
+      const heading = document.createElement("h3");
+      heading.textContent = affiliate?.full_name || "Affiliate";
+
+      const amount = document.createElement("p");
+      amount.textContent =
+        "Pending commission: ₦" + total.toLocaleString("en-NG", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+
+      const count = document.createElement("p");
+      count.textContent = "Pending commission records: " + items.length;
+
+      card.append(heading, amount, count);
+
+      const bankHeading = document.createElement("h4");
+      bankHeading.textContent = "Bank details";
+      card.appendChild(bankHeading);
+
+      if (bank) {
+        const bankInfo = document.createElement("p");
+        bankInfo.textContent =
+          "Bank: " + bank.bank_name +
+          " | Account name: " + bank.account_name +
+          " | Account number: " + bank.account_number +
+          (bank.bank_code ? " | Bank code: " + bank.bank_code : "");
+
+        card.appendChild(bankInfo);
+      } else {
+        const missing = document.createElement("p");
+        missing.textContent = "Bank details not submitted yet.";
+        card.appendChild(missing);
+      }
+
+      const commissionHeading = document.createElement("h4");
+      commissionHeading.textContent = "Commission records";
+      card.appendChild(commissionHeading);
+
+      items.forEach(item => {
+        const record = document.createElement("p");
+        record.textContent =
+          item.source_type +
+          " — ₦" +
+          Number(item.commission_amount_ngn).toLocaleString("en-NG", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+
+        card.appendChild(record);
+      });
+
+      list.appendChild(card);
+    });
+
+  } catch (error) {
+    console.error("Affiliate payout loading error:", error);
+    summary.textContent = "Could not load affiliate payout information.";
+    list.textContent = error.message;
+  }
 }
