@@ -8625,6 +8625,9 @@ async function loadAffiliateApplicationStatus() {
 
         document.getElementById("affiliateBankDetailsMessage").textContent =
           "Your saved bank details are shown below. You can update them if necessary.";
+            } else {
+        document.getElementById("affiliateBankDetailsMessage").textContent =
+          "You have not submitted bank details yet. Please complete the form below.";
       }
     }
 
