@@ -1767,6 +1767,64 @@ src="https://www.facebook.com/tr?id=1107428878949676&ev=PageView&noscript=1"
     </form>
 
     <div id="affiliateApplicationStatus" aria-live="polite"></div>
+
+    <div id="affiliateBankDetailsSection" hidden>
+  <h2>Affiliate Payout Bank Details</h2>
+
+  <p class="muted">
+    Submit your bank details so StudyFlow can pay your affiliate commissions.
+  </p>
+
+  <form id="affiliateBankDetailsForm">
+    <div class="form-group">
+      <label for="affiliateBankName">Bank name</label>
+      <input
+        type="text"
+        id="affiliateBankName"
+        placeholder="e.g. Access Bank"
+        required
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="affiliateAccountName">Account name</label>
+      <input
+        type="text"
+        id="affiliateAccountName"
+        placeholder="Enter your bank account name"
+        required
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="affiliateAccountNumber">Account number</label>
+      <input
+        type="text"
+        id="affiliateAccountNumber"
+        placeholder="Enter your 10-digit account number"
+        inputmode="numeric"
+        pattern="[0-9]{10}"
+        maxlength="10"
+        required
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="affiliateBankCode">Bank code (optional)</label>
+      <input
+        type="text"
+        id="affiliateBankCode"
+        placeholder="Enter bank code if known"
+      >
+    </div>
+
+    <button type="submit" class="primary-btn">
+      Save Bank Details
+    </button>
+
+    <p id="affiliateBankDetailsMessage" aria-live="polite"></p>
+  </form>
+</div>
     
     <div id="approvedAffiliateProducts" hidden>
       <h2>Available Affiliate Products</h2>
