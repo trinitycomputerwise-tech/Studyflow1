@@ -10116,25 +10116,135 @@ async function loadAffiliatePayouts() {
       commissionHeading.textContent = "Commission records";
       card.appendChild(commissionHeading);
 
-      items.forEach(item => {
-        const record = document.createElement("p");
-        record.textContent =
-          item.source_type +
-          " — ₦" +
-          Number(item.commission_amount_ngn).toLocaleString("en-NG", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-          });
+    
+const selectedCommissions = [];
 
-        card.appendChild(record);
-      });
+items.forEach(item => {
+  const label = document.createElement("label");
+  label.style.display = "block";
+  label.style.marginBottom = "8px";
 
-      list.appendChild(card);
-    });
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.value = item.id;
+  checkbox.style.marginRight = "8px";
+
+  const recordText = document.createTextNode(
+    item.source_type +
+    " — ₦" +
+    Number(item.commission_amount_ngn).toLocaleString("en-NG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })
+  );
+
+  label.append(checkbox, recordText);
+  card.appendChild(label);
+
+  selectedCommissions.push(checkbox);
+});
+
+// Manual transfer reference
+const referenceLabel = document.createElement("label");
+referenceLabel.textContent = "Bank transfer reference";
+
+const referenceInput = document.createElement("input");
+referenceInput.type = "text";
+referenceInput.placeholder = "Enter completed bank transfer reference";
+referenceInput.style.display = "block";
+referenceInput.style.width = "100%";
+referenceInput.style.marginBottom = "10px";
+
+referenceLabel.appendChild(referenceInput);
+card.appendChild(referenceLabel);
+
+// Optional admin notes
+const notesLabel = document.createElement("label");
+notesLabel.textContent = "Admin notes (optional)";
+
+const notesInput = document.createElement("textarea");
+notesInput.placeholder = "Optional payout notes";
+notesInput.style.display = "block";
+notesInput.style.width = "100%";
+notesInput.style.marginBottom = "10px";
+
+notesLabel.appendChild(notesInput);
+card.appendChild(notesLabel);
+
+// Record completed manual payout
+const payoutButton = document.createElement("button");
+payoutButton.type = "button";
+payoutButton.className = "primary-btn";
+payoutButton.textContent = "Record Manual Payout";
+
+if (!bank) {
+  payoutButton.disabled = true;
+  payoutButton.textContent = "Bank Details Required";
+}
+
+payoutButton.addEventListener("click", async () => {
+  const selectedIds = selectedCommissions
+    .filter(checkbox => checkbox.checked)
+    .map(checkbox => checkbox.value);
+
+  const transferReference = referenceInput.value.trim();
+
+  if (selectedIds.length === 0) {
+    alert("Please select at least one commission.");
+    return;
+  }
+
+  if (!transferReference) {
+    alert("Please enter the bank transfer reference.");
+    return;
+  }
+
+  const confirmed = confirm(
+    "Have you already transferred ₦" +
+    selectedCommissions
+      .filter(checkbox => checkbox.checked)
+      .reduce((sum, checkbox) => {
+        const commission = items.find(item => item.id === checkbox.value);
+        return sum + Number(commission?.commission_amount_ngn || 0);
+      }, 0)
+      .toLocaleString("en-NG", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) +
+    " to this affiliate's bank account? This action will mark the selected commissions as paid."
+  );
+
+  if (!confirmed) return;
+
+  payoutButton.disabled = true;
+  payoutButton.textContent = "Recording payout...";
+
+  try {
+    const { data, error } = await supabaseClient.rpc(
+      "record_affiliate_manual_payout",
+      {
+        p_affiliate_id: affiliateId,
+        p_commission_ids: selectedIds,
+        p_transfer_reference: transferReference,
+        p_admin_notes: notesInput.value.trim() || null
+      }
+    );
+
+    if (error) throw error;
+
+    alert("Manual payout recorded successfully. Payout ID: " + data);
+
+    await loadAffiliatePayouts();
 
   } catch (error) {
-    console.error("Affiliate payout loading error:", error);
-    summary.textContent = "Could not load affiliate payout information.";
-    list.textContent = error.message;
+    console.error("Affiliate manual payout error:", error);
+    alert("Could not record payout: " + error.message);
+
+    payoutButton.disabled = false;
+    payoutButton.textContent = "Record Manual Payout";
   }
-}
+});
+
+card.appendChild(payoutButton);
+
+list.appendChild(card);
