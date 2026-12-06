@@ -8447,19 +8447,104 @@ if (fullName.length > 100) {
   });
 }
 
+// SAVE AFFILIATE BANK DETAILS
+const affiliateBankDetailsForm =
+  document.getElementById("affiliateBankDetailsForm");
+
+if (affiliateBankDetailsForm) {
+  affiliateBankDetailsForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const message =
+      document.getElementById("affiliateBankDetailsMessage");
+
+    const submitButton =
+      affiliateBankDetailsForm.querySelector('button[type="submit"]');
+
+    const bankName =
+      document.getElementById("affiliateBankName").value.trim();
+
+    const accountName =
+      document.getElementById("affiliateAccountName").value.trim();
+
+    const accountNumber =
+      document.getElementById("affiliateAccountNumber").value.trim();
+
+    const bankCode =
+      document.getElementById("affiliateBankCode").value.trim();
+
+    if (!bankName || !accountName || !/^[0-9]{10}$/.test(accountNumber)) {
+      message.textContent =
+        "Please enter a valid bank name, account name, and 10-digit account number.";
+      return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Saving...";
+
+    try {
+      const { data: authData, error: authError } =
+        await supabaseClient.auth.getUser();
+
+      const user = authData?.user;
+
+      if (authError || !user) {
+        throw new Error("Please sign in to save your bank details.");
+      }
+
+      const { data: profile, error: profileError } =
+        await supabaseClient
+          .from("affiliate_profiles")
+          .select("id, status")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      if (!profile || profile.status !== "approved") {
+        throw new Error("Only approved affiliates can submit bank details.");
+      }
+
+      const { error: saveError } = await supabaseClient
+        .from("affiliate_payout_details")
+        .upsert({
+          affiliate_id: profile.id,
+          bank_name: bankName,
+          account_name: accountName,
+          account_number: accountNumber,
+          bank_code: bankCode || null,
+          updated_at: new Date().toISOString()
+        }, {
+          onConflict: "affiliate_id"
+        });
+
+      if (saveError) throw saveError;
+
+      message.textContent = "Your bank details have been saved successfully.";
+
+    } catch (error) {
+      console.error("Affiliate bank details error:", error);
+      message.textContent =
+        "Could not save bank details: " + error.message;
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "Save Bank Details";
+    }
+  });
+}
 
 // Load StudyFlow Affiliate Application Status
+
 async function loadAffiliateApplicationStatus() {
   const form = document.getElementById("affiliateApplicationForm");
   const statusElement = document.getElementById("affiliateApplicationStatus");
-  const productsSection =
-    document.getElementById("approvedAffiliateProducts");
+  const productsSection = document.getElementById("approvedAffiliateProducts");
+  const bankSection = document.getElementById("affiliateBankDetailsSection");
 
   if (!form || !statusElement) return;
 
-  if (productsSection) {
-    productsSection.hidden = true;
-  }
+  if (productsSection) productsSection.hidden = true;
+  if (bankSection) bankSection.hidden = true;
 
   statusElement.textContent = "Checking your application status...";
 
@@ -8477,7 +8562,7 @@ async function loadAffiliateApplicationStatus() {
 
   const { data: profile, error } = await supabaseClient
     .from("affiliate_profiles")
-    .select("status, referral_code")
+    .select("id, status, referral_code")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -8497,7 +8582,7 @@ async function loadAffiliateApplicationStatus() {
 
   form.hidden = true;
 
- if (profile.status === "approved" && profile.referral_code) {
+  if (profile.status === "approved" && profile.referral_code) {
     statusElement.textContent =
       "Congratulations! Your affiliate application has been approved. Your referral code is: " +
       profile.referral_code;
@@ -8507,19 +8592,55 @@ async function loadAffiliateApplicationStatus() {
       await loadAffiliateProductsForUsers();
     }
 
-     } else if (profile.status === "approved") {
+    if (bankSection) {
+      bankSection.hidden = false;
+
+      const { data: bankDetails, error: bankError } =
+        await supabaseClient
+          .from("affiliate_payout_details")
+          .select("bank_name, account_name, account_number, bank_code")
+          .eq("affiliate_id", profile.id)
+          .maybeSingle();
+
+      if (bankError) {
+        document.getElementById("affiliateBankDetailsMessage").textContent =
+          "Could not load your saved bank details.";
+        console.error("Affiliate bank details error:", bankError);
+        return;
+      }
+
+      if (bankDetails) {
+        document.getElementById("affiliateBankName").value =
+          bankDetails.bank_name || "";
+
+        document.getElementById("affiliateAccountName").value =
+          bankDetails.account_name || "";
+
+        document.getElementById("affiliateAccountNumber").value =
+          bankDetails.account_number || "";
+
+        document.getElementById("affiliateBankCode").value =
+          bankDetails.bank_code || "";
+
+        document.getElementById("affiliateBankDetailsMessage").textContent =
+          "Your saved bank details are shown below. You can update them if necessary.";
+      }
+    }
+
+  } else if (profile.status === "approved") {
     statusElement.textContent =
       "Your application is approved, but your referral code is missing. Please contact StudyFlow support.";
 
   } else if (profile.status === "rejected") {
     statusElement.textContent =
-      "Your affiliate application was not approved. Please contact StudyFlow support for more information.";
+      "Your affiliate application was not approved. Please contact StudyFlow support.";
 
   } else {
     statusElement.textContent =
       "Your affiliate application is pending administrator approval.";
   }
 }
+
 
 let currentAffiliateApplicationsPage = 1;
 const affiliateApplicationsPerPage = 10;
