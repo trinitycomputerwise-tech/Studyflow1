@@ -10297,10 +10297,10 @@ payoutButton.addEventListener("click", async () => {
     " to this affiliate's bank account? This action will mark the selected commissions as paid."
   );
 
-  if (!confirmed) return;
+ if (!confirmed) return;
 
-  payoutButton.disabled = true;
-  payoutButton.textContent = "Recording payout...";
+payoutButton.disabled = true;
+payoutButton.textContent = "Recording payout...";
 
   try {
     const { data, error } = await supabaseClient.rpc(
