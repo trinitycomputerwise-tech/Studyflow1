@@ -1,0 +1,361 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Support StudyFlow | Make a Donation</title>
+  <meta name="description" content="Support StudyFlow's mission to make learning more accessible. Make a secure donation in naira to help improve student tools and educational resources.">
+  <link rel="canonical" href="https://studyflow27.netlify.app/donate.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Support StudyFlow">
+  <meta property="og:description" content="Help StudyFlow improve learning tools and educational opportunities for students.">
+  <meta property="og:url" content="https://studyflow27.netlify.app/donate.html">
+
+  <meta name="theme-color" content="#2563eb">
+  <title>Support StudyFlow | Make a Donation</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      min-height: 100vh;
+      background: #f1f5f9;
+      color: #1e293b;
+      font-family: Arial, sans-serif;
+    }
+
+    .donation-container {
+      width: 100%;
+      max-width: 620px;
+      margin: 35px auto;
+      padding: 32px 25px;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    .brand {
+      color: #2563eb;
+      font-size: 27px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    h1 {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 29px;
+    }
+
+    .intro {
+      color: #64748b;
+      line-height: 1.7;
+      text-align: center;
+    }
+
+    label {
+      display: block;
+      margin: 20px 0 8px;
+      font-weight: 700;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+
+    .amount-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .amount-button {
+      padding: 12px 5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #1e293b;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .amount-button.active {
+      background: #dbeafe;
+      border-color: #2563eb;
+      color: #1d4ed8;
+    }
+
+    .donate-button {
+      width: 100%;
+      margin-top: 25px;
+      padding: 15px;
+      border: none;
+      border-radius: 9px;
+      background: #2563eb;
+      color: white;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .donate-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #donation-message {
+      margin-top: 18px;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    .back-link {
+      display: block;
+      margin-top: 22px;
+      color: #2563eb;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .security-note {
+      margin-top: 20px;
+      color: #64748b;
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="donation-container">
+    <div class="brand">StudyFlow</div>
+
+    <h1>Support StudyFlow</h1>
+
+    <p class="intro">
+      Your generosity helps us improve StudyFlow and continue building
+      useful educational tools, learning resources, and opportunities
+      for students.
+    </p>
+
+    <form id="donation-form">
+      <label for="donor-name">Your name (optional)</label>
+      <input
+        id="donor-name"
+        type="text"
+        maxlength="100"
+        autocomplete="name"
+        placeholder="Enter your name"
+      >
+
+      <label for="donor-email">Email address</label>
+      <input
+        id="donor-email"
+        type="email"
+        maxlength="254"
+        autocomplete="email"
+        placeholder="you@example.com"
+        required
+      >
+
+      <label for="donation-amount">Donation amount (NGN)</label>
+
+      <div class="amount-options">
+        <button class="amount-button" type="button" data-amount="1000">
+          ₦1,000
+        </button>
+        <button class="amount-button" type="button" data-amount="2000">
+          ₦2,000
+        </button>
+        <button class="amount-button" type="button" data-amount="5000">
+          ₦5,000
+        </button>
+      </div>
+
+      <input
+        id="donation-amount"
+        type="number"
+        min="100"
+        max="100000000"
+        step="1"
+        placeholder="Enter your amount in naira"
+        required
+      >
+
+      <button class="donate-button" id="donate-submit" type="submit">
+        Continue to Secure Payment
+      </button>
+
+      <p id="donation-message" role="status" aria-live="polite"></p>
+    </form>
+
+    <p class="security-note">
+      Payments are processed securely by Paystack. StudyFlow does not
+      collect or store your card details.
+    </p>
+
+    <a class="back-link" href="/">← Back to StudyFlow</a>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    const SUPABASE_URL =
+      "https://vpkqhxzzqdlqaqvioxbd.supabase.co";
+
+    const SUPABASE_PUBLISHABLE_KEY =
+      "sb_publishable_Gmho7VHOy9KRURyWFZRrLg_lyV238vM";
+
+    const supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY
+    );
+
+    const form = document.getElementById("donation-form");
+    const amountInput = document.getElementById("donation-amount");
+    const message = document.getElementById("donation-message");
+    const submitButton = document.getElementById("donate-submit");
+
+    document.querySelectorAll(".amount-button").forEach(button => {
+      button.addEventListener("click", () => {
+        amountInput.value = button.dataset.amount;
+
+        document.querySelectorAll(".amount-button").forEach(item => {
+          item.classList.remove("active");
+        });
+
+        button.classList.add("active");
+      });
+    });
+
+    amountInput.addEventListener("input", () => {
+      document.querySelectorAll(".amount-button").forEach(button => {
+        button.classList.toggle(
+          "active",
+          button.dataset.amount === amountInput.value
+        );
+      });
+    });
+
+    async function verifyDonation(reference) {
+      const { data, error } = await supabaseClient.functions.invoke(
+        "StudyFlow-Donation",
+        {
+          body: {
+            action: "verify_donation",
+            reference
+          }
+        }
+      );
+
+      if (error) {
+        throw new Error(
+          data?.error || error.message || "Could not verify donation."
+        );
+      }
+
+      if (!data?.success) {
+        throw new Error(
+          data?.error || data?.message || "Donation has not been confirmed."
+        );
+      }
+
+      return data;
+    }
+
+    async function handleDonationReturn() {
+      const params = new URLSearchParams(window.location.search);
+      const reference = params.get("reference");
+
+      if (!reference) return;
+
+      message.textContent = "Verifying your donation securely...";
+      submitButton.disabled = true;
+
+      try {
+        await verifyDonation(reference);
+
+        message.textContent =
+          "Thank you for supporting StudyFlow! Your donation has been confirmed.";
+
+        form.hidden = true;
+      } catch (error) {
+        message.textContent =
+          error.message || "We could not confirm your donation. Please contact StudyFlow support.";
+
+        submitButton.disabled = false;
+      }
+
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+
+      message.textContent = "";
+
+      const name = document.getElementById("donor-name").value.trim();
+      const email = document.getElementById("donor-email").value.trim();
+      const amount = Number(amountInput.value);
+
+      if (!Number.isSafeInteger(amount) || amount < 100 || amount > 100000000) {
+        message.textContent =
+          "Please enter a whole-number donation between ₦100 and ₦100,000,000.";
+        return;
+      }
+
+      if (!email) {
+        message.textContent = "Please enter your email address.";
+        return;
+      }
+
+      submitButton.disabled = true;
+      submitButton.textContent = "Connecting to Paystack...";
+      message.textContent = "Preparing your secure donation payment...";
+
+      try {
+        const { data, error } = await supabaseClient.functions.invoke(
+          "StudyFlow-Donation",
+          {
+            body: {
+              action: "initialize_donation",
+              name,
+              email,
+              amount
+            }
+          }
+        );
+
+        if (error || !data?.success || !data?.authorization_url) {
+          throw new Error(
+            data?.error || error?.message || "Could not start donation payment."
+          );
+        }
+
+        window.location.assign(data.authorization_url);
+      } catch (error) {
+        message.textContent =
+          error.message || "Something went wrong. Please try again.";
+
+        submitButton.disabled = false;
+        submitButton.textContent = "Continue to Secure Payment";
+      }
+    });
+
+    handleDonationReturn();
+  </script>
+</body>
+</html>
