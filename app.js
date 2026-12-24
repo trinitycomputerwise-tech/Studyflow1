@@ -9681,6 +9681,7 @@ async function loadPublicStudyflowPosts() {
 
   posts.forEach(post => {
     const article = document.createElement("article");
+    article.id = "studyflow-post-" + post.slug;
     article.className = "panel";
     article.style.marginBottom = "20px";
 
@@ -9744,8 +9745,8 @@ async function loadPublicStudyflowPosts() {
       }
     }
 
-        const postUrl = window.location.origin +
-      window.location.pathname + "#public-studyflow-posts";
+       const postUrl = window.location.origin +
+  window.location.pathname + "#studyflow-post-" + post.slug;
 
     const shareText = encodeURIComponent(post.title + " - " + postUrl);
     const encodedUrl = encodeURIComponent(postUrl);
@@ -9800,9 +9801,25 @@ async function loadPublicStudyflowPosts() {
     shareArea.appendChild(copyButton);
     article.appendChild(shareArea);
 
-    container.appendChild(article);
+   container.appendChild(article);
   });
+
+  const postHash = window.location.hash;
+
+  if (postHash.startsWith("#studyflow-post-")) {
+    const targetPost = document.getElementById(
+      decodeURIComponent(postHash.slice(1))
+    );
+
+    if (targetPost) {
+      targetPost.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    }
+  }
 }
+
 loadPublicStudyflowPosts();
 let editingStudyflowPostId = null;
 document.getElementById("cancelStudyflowPostEdit")?.setAttribute("hidden", "");
