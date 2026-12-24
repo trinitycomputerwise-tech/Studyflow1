@@ -9721,6 +9721,143 @@ async function loadStudyflowPosts() {
   }
 }
 
+document.getElementById("studyflowPostForm")
+  ?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const statusMessage =
+      document.getElementById("studyflowPostStatus");
+
+    const submitButton = event.target.querySelector(
+      'button[type="submit"]'
+    );
+
+    const title =
+      document.getElementById("studyflowPostTitle").value.trim();
+
+    const excerpt =
+      document.getElementById("studyflowPostExcerpt").value.trim();
+
+    const content =
+      document.getElementById("studyflowPostContent").value.trim();
+
+    const postType =
+      document.getElementById("studyflowPostType").value;
+
+    const postStatus =
+      document.getElementById("studyflowPostStatus").value;
+
+    const videoUrl =
+      document.getElementById("studyflowPostVideoUrl").value.trim();
+
+    const file =
+      document.getElementById("studyflowPostMedia").files[0];
+
+    if (!title) {
+      statusMessage.textContent = "Please enter a post title.";
+      return;
+    }
+
+    if (postType === "image" && (!file || !file.type.startsWith("image/"))) {
+      statusMessage.textContent = "Please select an image file.";
+      return;
+    }
+
+    if (postType === "video" && !file && !videoUrl) {
+      statusMessage.textContent =
+        "Please upload a video or enter a YouTube URL.";
+      return;
+    }
+
+    if (postType === "text" && file) {
+      statusMessage.textContent =
+        "Remove the media file for a text post.";
+      return;
+    }
+
+    submitButton.disabled = true;
+    statusMessage.textContent = "Saving publication...";
+
+    try {
+      const { data: authData, error: authError } =
+        await supabaseClient.auth.getUser();
+
+      const user = authData?.user;
+
+      if (authError || !user) {
+        throw new Error("Please sign in first.");
+      }
+
+      const { data: roles, error: roleError } =
+        await supabaseClient
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", user.id);
+
+      if (roleError || !roles?.some(item => item.role === "admin")) {
+        throw new Error("Administrator access is required.");
+      }
+
+      let mediaUrl = null;
+
+      if (file) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const filePath =
+          user.id + "/" + Date.now() + "-" + safeName;
+
+        const { error: uploadError } = await supabaseClient
+          .storage
+          .from("studyflow-post-media")
+          .upload(filePath, file);
+
+        if (uploadError) throw uploadError;
+
+        const { data: publicData } = supabaseClient
+          .storage
+          .from("studyflow-post-media")
+          .getPublicUrl(filePath);
+
+        mediaUrl = publicData.publicUrl;
+      }
+
+      const slug = title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") + "-" + Date.now();
+
+      const { error: insertError } = await supabaseClient
+        .from("studyflow_posts")
+        .insert({
+          title,
+          slug,
+          excerpt,
+          content,
+          post_type: postType,
+          media_url: mediaUrl,
+          video_url: videoUrl || null,
+          status: postStatus,
+          created_by: user.id,
+          published_at: postStatus === "published"
+            ? new Date().toISOString()
+            : null
+        });
+
+      if (insertError) throw insertError;
+
+      statusMessage.textContent = "Publication saved successfully.";
+
+      event.target.reset();
+
+      await loadStudyflowPosts();
+
+    } catch (error) {
+      console.error("Publication save error:", error);
+      statusMessage.textContent =
+        error.message || "Could not save publication.";
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
 let currentAffiliatePerformancePage = 1;
 const affiliatePerformancePerPage = 10;
 
