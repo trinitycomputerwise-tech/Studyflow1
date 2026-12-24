@@ -9805,6 +9805,7 @@ async function loadPublicStudyflowPosts() {
 }
 loadPublicStudyflowPosts();
 let editingStudyflowPostId = null;
+document.getElementById("cancelStudyflowPostEdit")?.setAttribute("hidden", "");
 async function loadStudyflowPosts() {
   const list = document.getElementById("studyflowPostsList");
   if (!list) return;
@@ -9954,6 +9955,7 @@ deleteButton.addEventListener("click", async () => {
   }
 
   await loadStudyflowPosts();
+  await loadPublicStudyflowPosts();
 });
 
 card.append(editButton, visibilityButton, deleteButton);
@@ -9997,16 +9999,30 @@ document.getElementById("studyflowPostForm")
       return;
     }
 
-    if (postType === "image" && (!file || !file.type.startsWith("image/"))) {
-      statusMessage.textContent = "Please select an image file.";
-      return;
-    }
+   if (
+    postType === "image" &&
+    file &&
+    !file.type.startsWith("image/")
+  ) {
+    statusMessage.textContent = "Please select a valid image file.";
+    return;
+  }
 
-    if (postType === "video" && !file && !videoUrl) {
-      statusMessage.textContent =
-        "Please upload a video or enter a YouTube URL.";
-      return;
-    }
+  if (postType === "image" && !file && !editingStudyflowPostId) {
+    statusMessage.textContent = "Please select an image file.";
+    return;
+  }
+
+   if (
+  postType === "video" &&
+  !file &&
+  !videoUrl &&
+  !editingStudyflowPostId
+) {
+  statusMessage.textContent =
+    "Please upload a video or enter a YouTube URL.";
+  return;
+}
 
     if (postType === "video" && file && !file.type.startsWith("video/")) {
       statusMessage.textContent =
@@ -10138,7 +10154,10 @@ if (saveError) throw saveError;
       event.target.reset();
       editingStudyflowPostId = null;
 
+      document.getElementById("cancelStudyflowPostEdit").hidden = true;
+
       await loadStudyflowPosts();
+      await loadPublicStudyflowPosts();
 
     } catch (error) {
       console.error("Publication save error:", error);
@@ -10147,6 +10166,17 @@ if (saveError) throw saveError;
     } finally {
       submitButton.disabled = false;
     }
+  });
+document.getElementById("cancelStudyflowPostEdit")
+  ?.addEventListener("click", () => {
+    editingStudyflowPostId = null;
+
+    document.getElementById("studyflowPostForm").reset();
+
+    document.getElementById("cancelStudyflowPostEdit").hidden = true;
+
+    document.getElementById("studyflowPostStatus").textContent =
+      "Editing cancelled. You can create a new publication.";
   });
 let currentAffiliatePerformancePage = 1;
 const affiliatePerformancePerPage = 10;
