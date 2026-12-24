@@ -1210,7 +1210,7 @@ function toast(message) {
 }
 
 async function setView(view) {
-const known = ["dashboard","assignments","subjects","calendar","tutoring","materials","courses","forum","payouts","quizzes","messages","accounts","affiliates","affiliate-program"];
+const known = ["dashboard","assignments","subjects","calendar","tutoring","materials","courses","forum","payouts","quizzes","messages","accounts","affiliates","affiliate-program","posts"];
   if (!known.includes(view)) view = "dashboard";
 
   if (view === "quizzes") {
@@ -1299,6 +1299,27 @@ if (view === "accounts") {
   }
 }
 
+  if (view === "posts") {
+  const { data: authData } = await supabaseClient.auth.getUser();
+  const user = authData?.user;
+
+  if (!user) {
+    alert("Please sign in first.");
+    return;
+  }
+
+  const { data: roles, error } = await supabaseClient
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
+
+  const isAdmin = !error && roles?.some(item => item.role === "admin");
+
+  if (!isAdmin) {
+    alert("Access denied. Administrator access is required.");
+    return;
+  }
+}
   if (view === "affiliates") {
   const { data: authData } = await supabaseClient.auth.getUser();
   const user = authData?.user;
