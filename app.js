@@ -9744,9 +9744,8 @@ document.getElementById("studyflowPostForm")
     const postType =
       document.getElementById("studyflowPostType").value;
 
-    const postStatus =
-      document.getElementById("studyflowPostStatus").value;
-
+   const postStatus =
+  document.getElementById("studyflowPostVisibility").value;
     const videoUrl =
       document.getElementById("studyflowPostVideoUrl").value.trim();
 
