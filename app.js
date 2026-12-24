@@ -9804,6 +9804,7 @@ async function loadPublicStudyflowPosts() {
   });
 }
 loadPublicStudyflowPosts();
+let editingStudyflowPostId = null;
 async function loadStudyflowPosts() {
   const list = document.getElementById("studyflowPostsList");
   if (!list) return;
@@ -9865,9 +9866,97 @@ async function loadStudyflowPosts() {
       "Type: " + post.post_type +
       " | Status: " + post.status;
 
-    card.append(heading, description, details);
+   card.append(heading, description, details);
 
-    list.appendChild(card);
+// Edit publication
+const editButton = document.createElement("button");
+editButton.type = "button";
+editButton.textContent = "Edit";
+editButton.addEventListener("click", () => {
+  editingStudyflowPostId = post.id;
+
+  document.getElementById("studyflowPostTitle").value =
+    post.title || "";
+
+  document.getElementById("studyflowPostExcerpt").value =
+    post.excerpt || "";
+
+  document.getElementById("studyflowPostContent").value =
+    post.content || "";
+
+  document.getElementById("studyflowPostType").value =
+    post.post_type || "text";
+
+  document.getElementById("studyflowPostVisibility").value =
+    post.status || "draft";
+
+  document.getElementById("studyflowPostVideoUrl").value =
+    post.video_url || "";
+
+  document.getElementById("studyflowPostMedia").value = "";
+
+  document.getElementById("studyflowPostStatus").textContent =
+    "Editing: " + post.title +
+    ". Make your changes and click Save Publication.";
+
+  document.getElementById("studyflowPostForm")
+    .scrollIntoView({ behavior: "smooth" });
+});
+
+// Publish or unpublish
+const visibilityButton = document.createElement("button");
+visibilityButton.type = "button";
+visibilityButton.textContent =
+  post.status === "published" ? "Unpublish" : "Publish";
+
+visibilityButton.addEventListener("click", async () => {
+  const newStatus =
+    post.status === "published" ? "draft" : "published";
+
+  const { error } = await supabaseClient
+    .from("studyflow_posts")
+    .update({
+      status: newStatus,
+      published_at: newStatus === "published"
+        ? new Date().toISOString()
+        : null
+    })
+    .eq("id", post.id);
+
+  if (error) {
+    alert("Could not update publication status: " + error.message);
+    return;
+  }
+
+  await loadStudyflowPosts();
+  await loadPublicStudyflowPosts();
+});
+
+// Delete publication
+const deleteButton = document.createElement("button");
+deleteButton.type = "button";
+deleteButton.textContent = "Delete";
+
+deleteButton.addEventListener("click", async () => {
+  if (!confirm("Are you sure you want to delete this publication?")) {
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from("studyflow_posts")
+    .delete()
+    .eq("id", post.id);
+
+  if (error) {
+    alert("Could not delete publication: " + error.message);
+    return;
+  }
+
+  await loadStudyflowPosts();
+});
+
+card.append(editButton, visibilityButton, deleteButton);
+list.appendChild(card);
   }
 }
 
@@ -9918,6 +10007,12 @@ document.getElementById("studyflowPostForm")
       return;
     }
 
+    if (postType === "video" && file && !file.type.startsWith("video/")) {
+      statusMessage.textContent =
+        "Please select a valid video file.";
+      return;
+    }
+
     if (postType === "text" && file) {
       statusMessage.textContent =
         "Remove the media file for a text post.";
@@ -9947,7 +10042,20 @@ document.getElementById("studyflowPostForm")
         throw new Error("Administrator access is required.");
       }
 
-      let mediaUrl = null;
+     let mediaUrl = null;
+
+if (editingStudyflowPostId) {
+  const { data: existingPost, error: existingPostError } =
+    await supabaseClient
+      .from("studyflow_posts")
+      .select("media_url")
+      .eq("id", editingStudyflowPostId)
+      .single();
+
+  if (existingPostError) throw existingPostError;
+
+  mediaUrl = existingPost.media_url;
+}
 
       if (file) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -9974,28 +10082,60 @@ document.getElementById("studyflowPostForm")
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "") + "-" + Date.now();
 
-      const { error: insertError } = await supabaseClient
-        .from("studyflow_posts")
-        .insert({
-          title,
-          slug,
-          excerpt,
-          content,
-          post_type: postType,
-          media_url: mediaUrl,
-          video_url: videoUrl || null,
-          status: postStatus,
-          created_by: user.id,
-          published_at: postStatus === "published"
-            ? new Date().toISOString()
-            : null
-        });
+     let saveError;
 
-      if (insertError) throw insertError;
+if (editingStudyflowPostId) {
+  const { error } = await supabaseClient
+    .from("studyflow_posts")
+    .update({
+      title,
+      excerpt,
+      content,
+      post_type: postType,
+      media_url: mediaUrl,
+      video_url: videoUrl || null,
+      status: postStatus,
+      published_at: postStatus === "published"
+        ? new Date().toISOString()
+        : null,
+      updated_at: new Date().toISOString()
+    })
+    .eq("id", editingStudyflowPostId);
+
+  saveError = error;
+
+} else {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") + "-" + Date.now();
+
+  const { error } = await supabaseClient
+    .from("studyflow_posts")
+    .insert({
+      title,
+      slug,
+      excerpt,
+      content,
+      post_type: postType,
+      media_url: mediaUrl,
+      video_url: videoUrl || null,
+      status: postStatus,
+      created_by: user.id,
+      published_at: postStatus === "published"
+        ? new Date().toISOString()
+        : null
+    });
+
+  saveError = error;
+}
+
+if (saveError) throw saveError;
 
       statusMessage.textContent = "Publication saved successfully.";
 
       event.target.reset();
+      editingStudyflowPostId = null;
 
       await loadStudyflowPosts();
 
