@@ -10104,24 +10104,38 @@ document.getElementById("studyflowPostForm")
       }
 
      let mediaUrl = null;
-      if (postType === "text") {
-        mediaUrl = null;
-      }
 
-    if (editingStudyflowPostId) {
-      const { data: existingPost, error: existingPostError } =
-      await supabaseClient
-        .from("studyflow_posts")
-        .select("media_url, post_type")
-        .eq("id", editingStudyflowPostId)
-        .single();
+if (editingStudyflowPostId) {
+  const { data: existingPost, error: existingPostError } =
+    await supabaseClient
+      .from("studyflow_posts")
+      .select("media_url, post_type")
+      .eq("id", editingStudyflowPostId)
+      .single();
 
-      if (existingPostError) throw existingPostError;
+  if (existingPostError) throw existingPostError;
 
-      if (existingPost.post_type === postType && postType !== "text") {
-        mediaUrl = existingPost.media_url;
-      }
-    }
+  if (existingPost.post_type === postType && postType !== "text") {
+    mediaUrl = existingPost.media_url;
+  }
+}
+
+if (
+  postType === "image" &&
+  !file &&
+  !mediaUrl
+) {
+  throw new Error("Please select an image file.");
+}
+
+if (
+  postType === "video" &&
+  !file &&
+  !videoUrl &&
+  !mediaUrl
+) {
+  throw new Error("Please upload a video or enter a YouTube URL.");
+}
         
 
       if (file) {
