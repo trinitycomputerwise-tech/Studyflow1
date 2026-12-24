@@ -9874,6 +9874,7 @@ editButton.type = "button";
 editButton.textContent = "Edit";
 editButton.addEventListener("click", () => {
   editingStudyflowPostId = post.id;
+  document.getElementById("cancelStudyflowPostEdit").hidden = false;
 
   document.getElementById("studyflowPostTitle").value =
     post.title || "";
