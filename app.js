@@ -1394,6 +1394,7 @@ if (view === "accounts") {
   updateUnreadMessageCount();
 }
 if (view === "accounts") loadAdminUsers();
+if (view === "posts") loadStudyflowPosts();
 if (view === "affiliates") loadAffiliateApplications();
 if (view === "affiliates") loadAffiliateProducts();
 if (view === "affiliates") loadAffiliatePerformanceReport();
@@ -2574,11 +2575,13 @@ setTimeout(async () => {
  const payoutsButton = document.getElementById("payoutsNavButton");
 const accountsButton = document.getElementById("accountsNavButton");
 const affiliatesButton = document.getElementById("affiliatesNavButton");
+const postsButton = document.getElementById("postsNavButton");
 
   if (!session?.user) {
     if (payoutsButton) payoutsButton.hidden = true;
     if (accountsButton) accountsButton.hidden = true;
     if (affiliatesButton) affiliatesButton.hidden = true;
+    if (postsButton) postsButton.hidden = true;
     return;
   }
 
@@ -2600,6 +2603,11 @@ const affiliatesButton = document.getElementById("affiliatesNavButton");
   if (affiliatesButton) {
   affiliatesButton.hidden = !isAdmin;
 }
+
+  if (postsButton) {
+  postsButton.hidden = !isAdmin;
+}
+  
 }, 0);
   if (event === "PASSWORD_RECOVERY") {
     document.getElementById("auth-section").hidden = true;
@@ -9644,6 +9652,73 @@ clicks.textContent = clickError
 );
     container.appendChild(card);
     }
+}
+
+async function loadStudyflowPosts() {
+  const list = document.getElementById("studyflowPostsList");
+  if (!list) return;
+
+  const { data: authData, error: authError } =
+    await supabaseClient.auth.getUser();
+
+  const user = authData?.user;
+
+  if (authError || !user) {
+    list.textContent = "Please sign in as an administrator.";
+    return;
+  }
+
+  const { data: roles, error: roleError } = await supabaseClient
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
+
+  if (roleError || !roles?.some(item => item.role === "admin")) {
+    list.textContent = "Administrator access is required.";
+    return;
+  }
+
+  list.textContent = "Loading publications...";
+
+  const { data: posts, error } = await supabaseClient
+    .from("studyflow_posts")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("StudyFlow posts loading error:", error);
+    list.textContent = "Could not load publications.";
+    return;
+  }
+
+  if (!posts?.length) {
+    list.textContent = "No publications have been created yet.";
+    return;
+  }
+
+  list.replaceChildren();
+
+  for (const post of posts) {
+    const card = document.createElement("div");
+    card.className = "panel";
+    card.style.marginBottom = "12px";
+
+    const heading = document.createElement("h3");
+    heading.textContent = post.title;
+
+    const description = document.createElement("p");
+    description.textContent =
+      post.excerpt || "No short description.";
+
+    const details = document.createElement("p");
+    details.textContent =
+      "Type: " + post.post_type +
+      " | Status: " + post.status;
+
+    card.append(heading, description, details);
+
+    list.appendChild(card);
+  }
 }
 
 let currentAffiliatePerformancePage = 1;
