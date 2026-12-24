@@ -10122,13 +10122,7 @@ document.getElementById("studyflowPostForm")
         mediaUrl = existingPost.media_url;
       }
     }
-          .eq("id", editingStudyflowPostId)
-          .single();
-
-        if (existingPostError) throw existingPostError;
-
-        mediaUrl = existingPost.media_url;
-      }
+        
 
       if (file) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -10192,7 +10186,7 @@ if (editingStudyflowPostId) {
       content,
       post_type: postType,
       media_url: mediaUrl,
-      video_url: videoUrl || null,
+     video_url: postType === "video" && !file ? (videoUrl || null) : null,
       status: postStatus,
       created_by: user.id,
       published_at: postStatus === "published"
