@@ -9654,6 +9654,156 @@ clicks.textContent = clickError
     }
 }
 
+async function loadPublicStudyflowPosts() {
+  const container = document.getElementById("publicStudyflowPosts");
+  if (!container) return;
+
+  container.textContent = "Loading latest publications...";
+
+  const { data: posts, error } = await supabaseClient
+    .from("studyflow_posts")
+    .select("*")
+    .eq("status", "published")
+    .order("published_at", { ascending: false });
+
+  if (error) {
+    console.error("Public posts loading error:", error);
+    container.textContent = "Publications could not be loaded.";
+    return;
+  }
+
+  if (!posts || posts.length === 0) {
+    container.textContent = "No publications have been posted yet.";
+    return;
+  }
+
+  container.replaceChildren();
+
+  posts.forEach(post => {
+    const article = document.createElement("article");
+    article.className = "panel";
+    article.style.marginBottom = "20px";
+
+    const title = document.createElement("h3");
+    title.textContent = post.title;
+
+    article.appendChild(title);
+
+    if (post.excerpt) {
+      const excerpt = document.createElement("p");
+      excerpt.textContent = post.excerpt;
+      article.appendChild(excerpt);
+    }
+
+    if (post.content) {
+      const content = document.createElement("p");
+      content.textContent = post.content;
+      content.style.whiteSpace = "pre-wrap";
+      article.appendChild(content);
+    }
+
+    if (post.post_type === "image" && post.media_url) {
+      const image = document.createElement("img");
+      image.src = post.media_url;
+      image.alt = post.media_alt || post.title;
+      image.style.maxWidth = "100%";
+      image.style.borderRadius = "10px";
+      article.appendChild(image);
+    }
+
+    if (post.post_type === "video") {
+      if (post.video_url) {
+        try {
+          const videoUrl = new URL(post.video_url);
+          let videoId = "";
+
+          if (videoUrl.hostname.includes("youtube.com")) {
+            videoId = videoUrl.searchParams.get("v") || "";
+          } else if (videoUrl.hostname === "youtu.be") {
+            videoId = videoUrl.pathname.slice(1);
+          }
+
+          if (videoId && /^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+            const iframe = document.createElement("iframe");
+            iframe.src = "https://www.youtube.com/embed/" + videoId;
+            iframe.title = post.title;
+            iframe.width = "100%";
+            iframe.height = "315";
+            iframe.allowFullscreen = true;
+            article.appendChild(iframe);
+          }
+        } catch (error) {
+          console.error("Invalid video URL:", error);
+        }
+      } else if (post.media_url) {
+        const video = document.createElement("video");
+        video.src = post.media_url;
+        video.controls = true;
+        video.style.width = "100%";
+        article.appendChild(video);
+      }
+    }
+
+        const postUrl = window.location.origin +
+      window.location.pathname + "#public-studyflow-posts";
+
+    const shareText = encodeURIComponent(post.title + " - " + postUrl);
+    const encodedUrl = encodeURIComponent(postUrl);
+
+    const shareArea = document.createElement("div");
+    shareArea.style.display = "flex";
+    shareArea.style.flexWrap = "wrap";
+    shareArea.style.gap = "10px";
+    shareArea.style.marginTop = "15px";
+
+    const shareLinks = [
+      {
+        label: "WhatsApp",
+        url: "https://wa.me/?text=" + shareText
+      },
+      {
+        label: "Facebook",
+        url: "https://www.facebook.com/sharer/sharer.php?u=" + encodedUrl
+      },
+      {
+        label: "X",
+        url: "https://twitter.com/intent/tweet?text=" + shareText
+      },
+      {
+        label: "LinkedIn",
+        url: "https://www.linkedin.com/sharing/share-offsite/?url=" + encodedUrl
+      }
+    ];
+
+    shareLinks.forEach(item => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = item.label;
+      button.addEventListener("click", () => {
+        window.open(item.url, "_blank", "noopener,noreferrer");
+      });
+      shareArea.appendChild(button);
+    });
+
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.textContent = "Copy Link";
+    copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(postUrl);
+        copyButton.textContent = "Link Copied!";
+      } catch (error) {
+        alert("Unable to copy link. Please copy the page address manually.");
+      }
+    });
+
+    shareArea.appendChild(copyButton);
+    article.appendChild(shareArea);
+
+    container.appendChild(article);
+  });
+}
+loadPublicStudyflowPosts();
 async function loadStudyflowPosts() {
   const list = document.getElementById("studyflowPostsList");
   if (!list) return;
