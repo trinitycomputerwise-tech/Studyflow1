@@ -426,10 +426,16 @@
   padding: 25px;
 }
 
+  #public-homepage .panel {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
 .public-header {
   max-width: 1100px;
   margin: auto;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 15px;
@@ -499,6 +505,19 @@
     padding: 15px;
   }
 
+  .public-header {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .public-header nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+
   .public-header h2 {
     font-size: 22px;
   }
@@ -509,10 +528,9 @@
   }
 
   .public-hero {
-    margin: 75px auto;
+    margin: 50px auto;
   }
 }
-
   #welcomeView .stat-card {
     padding: 15px;
   }
@@ -554,6 +572,20 @@
   font-weight: 800;
 }
 
+@media (max-width: 600px) {
+  .public-tutoring {
+    padding: 20px 15px;
+    margin: 35px auto 60px;
+  }
+
+  .public-tutoring h2 {
+    font-size: 24px;
+  }
+
+  .public-tutoring p {
+    font-size: 15px;
+  }
+}
 /* ===== StudyFlow AI Chatbot ===== */
 #studyflow-ai-widget {
   position: relative;
