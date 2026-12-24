@@ -9723,11 +9723,24 @@ async function loadPublicStudyflowPosts() {
           const videoUrl = new URL(post.video_url);
           let videoId = "";
 
-          if (videoUrl.hostname.includes("youtube.com")) {
-            videoId = videoUrl.searchParams.get("v") || "";
-          } else if (videoUrl.hostname === "youtu.be") {
-            videoId = videoUrl.pathname.slice(1);
-          }
+          const hostname = videoUrl.hostname.replace(/^www\./, "");
+
+        if (
+          hostname === "youtube.com" ||
+          hostname === "m.youtube.com" ||
+          hostname === "youtube-nocookie.com"
+        ) {
+        if (videoUrl.pathname === "/watch") {
+          videoId = videoUrl.searchParams.get("v") || "";
+        } else if (
+          videoUrl.pathname.startsWith("/shorts/") ||
+          videoUrl.pathname.startsWith("/embed/")
+        ) {
+          videoId = videoUrl.pathname.split("/")[2] || "";
+        }
+      } else if (hostname === "youtu.be") {
+        videoId = videoUrl.pathname.split("/")[1] || "";
+      }
 
           if (videoId && /^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
             const iframe = document.createElement("iframe");
@@ -10015,6 +10028,15 @@ document.getElementById("studyflowPostForm")
 
     const file =
       document.getElementById("studyflowPostMedia").files[0];
+    if (file && postType === "image" && file.size > 8 * 1024 * 1024) {
+      statusMessage.textContent = "Images must not exceed 8 MB.";
+      return;
+    }
+
+    if (file && postType === "video" && file.size > 50 * 1024 * 1024) {
+      statusMessage.textContent = "Videos must not exceed 50 MB.";
+      return;
+    }
 
     if (!title) {
       statusMessage.textContent = "Please enter a post title.";
@@ -10082,19 +10104,31 @@ document.getElementById("studyflowPostForm")
       }
 
      let mediaUrl = null;
+      if (postType === "text") {
+        mediaUrl = null;
+      }
 
-if (editingStudyflowPostId) {
-  const { data: existingPost, error: existingPostError } =
-    await supabaseClient
-      .from("studyflow_posts")
-      .select("media_url")
-      .eq("id", editingStudyflowPostId)
-      .single();
+    if (editingStudyflowPostId) {
+      const { data: existingPost, error: existingPostError } =
+      await supabaseClient
+        .from("studyflow_posts")
+        .select("media_url, post_type")
+        .eq("id", editingStudyflowPostId)
+        .single();
 
-  if (existingPostError) throw existingPostError;
+      if (existingPostError) throw existingPostError;
 
-  mediaUrl = existingPost.media_url;
-}
+      if (existingPost.post_type === postType && postType !== "text") {
+        mediaUrl = existingPost.media_url;
+      }
+    }
+          .eq("id", editingStudyflowPostId)
+          .single();
+
+        if (existingPostError) throw existingPostError;
+
+        mediaUrl = existingPost.media_url;
+      }
 
       if (file) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -10132,7 +10166,7 @@ if (editingStudyflowPostId) {
       content,
       post_type: postType,
       media_url: mediaUrl,
-      video_url: videoUrl || null,
+      video_url: postType === "video" && !file ? (videoUrl || null) : null,
       status: postStatus,
       published_at: postStatus === "published"
         ? new Date().toISOString()
