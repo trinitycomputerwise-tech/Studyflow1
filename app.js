@@ -2240,6 +2240,7 @@ function showAuthMessage(message) {
 }
 // StudyFlow public homepage buttons
 const publicHomepage = document.getElementById("public-homepage");
+const publicFooter = document.querySelector(".studyflow-footer");
 document.getElementById("footer-features")
   ?.addEventListener("click", (event) => {
     event.preventDefault();
