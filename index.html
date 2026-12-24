@@ -1094,9 +1094,13 @@ src="https://www.facebook.com/tr?id=1107428878949676&ev=PageView&noscript=1"
         Accounts
       </button>
 
-      <button class="nav-item" data-view="affiliates" id="affiliatesNavButton" hidden>
-        Affiliate Management
-      </button>
+     <button class="nav-item" data-view="affiliates" id="affiliatesNavButton" hidden>
+      Affiliate Management
+    </button>
+
+    <button class="nav-item" data-view="posts" id="postsNavButton" hidden>
+      Posts & Publications
+    </button>
       </nav>
       <div class="sidebar-bottom">
         <div class="focus-card">
@@ -2536,6 +2540,78 @@ src="https://www.facebook.com/tr?id=1107428878949676&ev=PageView&noscript=1"
 </section>
 
 </section>
+
+<section class="view" id="postsView">
+  <div class="page-intro">
+    <div>
+      <p class="eyebrow">ADMINISTRATION</p>
+      <h1>Posts & Publications</h1>
+      <p class="muted">
+        Create and publish StudyFlow announcements, educational articles,
+        image posts and video posts for public visitors.
+      </p>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>Create a Publication</h2>
+
+    <form id="studyflowPostForm">
+      <div class="form-group">
+        <label for="studyflowPostTitle">Post title</label>
+        <input id="studyflowPostTitle" type="text"
+          placeholder="Enter post title" required>
+      </div>
+
+      <div class="form-group">
+        <label for="studyflowPostExcerpt">Short description</label>
+        <textarea id="studyflowPostExcerpt"
+          placeholder="Write a short introduction"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="studyflowPostContent">Post content</label>
+        <textarea id="studyflowPostContent" rows="8"
+          placeholder="Write your publication here"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="studyflowPostType">Post type</label>
+        <select id="studyflowPostType">
+          <option value="text">Text post</option>
+          <option value="image">Image post</option>
+          <option value="video">Video post</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="studyflowPostMedia">Upload image or video</label>
+        <input id="studyflowPostMedia" type="file"
+          accept="image/*,video/*">
+      </div>
+
+      <div class="form-group">
+        <label for="studyflowPostVideoUrl">YouTube video URL (optional)</label>
+        <input id="studyflowPostVideoUrl" type="url"
+          placeholder="https://www.youtube.com/watch?v=...">
+      </div>
+
+      <button type="submit" class="primary-btn">
+        Save Publication
+      </button>
+    </form>
+
+    <p id="studyflowPostStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Manage Publications</h2>
+    <div id="studyflowPostsList">
+      <p class="muted">Your publications will appear here.</p>
+    </div>
+  </section>
+</section>
+
 <section class="view" id="affiliate-programView">
   <div class="page-intro">
     <div>
