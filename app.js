@@ -2302,6 +2302,10 @@ function updateAuthUI(user) {
     publicHomepage.hidden = Boolean(user) || isResettingPassword;
   }
 
+  if (publicFooter) {
+  publicFooter.hidden = Boolean(user) || isResettingPassword;
+}
+
   if (authSection) {
     authSection.hidden =
       Boolean(user) || (!publicHomepage.hidden) || isResettingPassword;
